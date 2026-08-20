@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: dim_tempo
+    description: Dimensão de tempo (grão diário), gerada via date_spine para o intervalo 2010-2030.
+    columns:
+      - name: sk_tempo
+        description: Chave substituta no formato YYYYMMDD.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_localidade
+    description: Dimensão geográfica no grão de UF, usada no mapa coroplético de investimentos.
+    columns:
+      - name: sk_localidade
+        description: Chave substituta gerada a partir da UF.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_orgao
+    description: >
+      Dimensão conformada de organizações — reúne todos os papéis em que uma
+      organização aparece (órgão responsável, executor, repassador, tomador,
+      fornecedor/contraparte de contrato, credor/emitente de empenho).
+    columns:
+      - name: sk_orgao
+        description: Chave substituta gerada a partir do nome higienizado da organização.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_projeto
+    description: Dimensão de projeto de investimento, enriquecida com o eixo/tipo/subtipo primário.
+    columns:
+      - name: sk_projeto
+        description: Chave substituta gerada a partir de id_projeto_investimento.
+        tests:
+          - unique
+          - not_null
+      - name: id_projeto_investimento
+        description: Chave de negócio do projeto na API do Obrasgov.br.
+        tests:
+          - not_null
+
+  - name: fct_execucao_fisica
+    description: >
+      Fato de granularidade de vistoria/medição (id_execucao_fisica). Contém
+      percentual_execucao_fisica e dias_de_atraso_projetado. Mantida separada
+      de fct_execucao_financeira para evitar fan trap entre medições de campo
+      e lançamentos financeiros.
+    columns:
+      - name: id_execucao_fisica
+        description: Chave de negócio da medição de execução física.
+        tests:
+          - unique
+          - not_null
+
+  - name: fct_execucao_financeira
+    description: >
+      Fato de granularidade transacional financeira — união de /empenho e
+      /contrato (não existe endpoint único de execução financeira na API),
+      discriminada por tipo_movimento.
+    columns:
+      - name: sk_execucao_financeira
+        description: Chave substituta gerada a partir de tipo_movimento + projeto + documento.
+        tests:
+          - unique
+          - not_null

@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: silver
+    schema: silver
+    description: Camada Silver — dados relacionais tipados, deduplicados e higienizados a partir da Bronze.
+    tables:
+      - name: projeto_investimento
+      - name: projeto_executor
+      - name: projeto_repassador
+      - name: projeto_tomador
+      - name: projeto_eixo
+      - name: execucao_fisica
+      - name: execucao_fisica_motivo
+      - name: empenho
+      - name: contrato

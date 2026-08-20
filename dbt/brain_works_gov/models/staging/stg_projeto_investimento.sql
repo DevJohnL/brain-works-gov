@@ -1,0 +1,22 @@
+select
+    id_projeto_investimento,
+    projeto_estruturante,
+    nome,
+    cep,
+    endereco,
+    natureza_intervencao,
+    especie_intervencao,
+    situacao,
+    uf_principal,
+    organizacao_resp,
+    cnpj_organizacao_resp,
+    populacao_beneficiada,
+    qtd_empregos_gerados,
+    dt_inicial_prevista,
+    dt_final_prevista,
+    dt_cadastro,
+    dt_inicial_efetiva,
+    dt_final_efetiva,
+    sistema_resp,
+    possui_estudo_viabilidade
+from {{ source('silver', 'projeto_investimento') }}
