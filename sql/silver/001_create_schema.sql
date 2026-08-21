@@ -20,6 +20,11 @@ RETURNS NUMERIC AS $$
     END;
 $$ LANGUAGE sql IMMUTABLE;
 
+CREATE OR REPLACE FUNCTION silver.is_nordeste(uf TEXT)
+RETURNS BOOLEAN AS $$
+    SELECT UPPER(uf) IN ('AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE');
+$$ LANGUAGE sql IMMUTABLE;
+
 
 CREATE TABLE IF NOT EXISTS silver.projeto_investimento (
     id_projeto_investimento VARCHAR(30) PRIMARY KEY,

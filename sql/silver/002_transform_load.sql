@@ -22,6 +22,7 @@ WITH latest_projeto AS (
         raw_payload, batch_id, extracted_at
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_investimento (
@@ -72,6 +73,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_executor (id_projeto_investimento, organizacao_executor, cnpj_executor)
@@ -87,6 +89,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_repassador (id_projeto_investimento, organizacao_repassador, cnpj_repassador)
@@ -102,6 +105,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_tomador (id_projeto_investimento, organizacao_tomador, cnpj_tomador)
@@ -117,6 +121,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_investimento_previsto (id_projeto_investimento, vl_investimento_previsto, desc_nome_fonte_recurso)
@@ -132,6 +137,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_ppa (id_projeto_investimento, tipo_ppa, desc_ppa)
@@ -147,6 +153,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_eixo (id_projeto_investimento, id_eixo, eixo, id_tipo, tipo, id_subtipo, subtipo)
@@ -166,6 +173,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_pin (id_projeto_investimento, pin, latitude, longitude)
@@ -184,6 +192,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_area_restricao (id_projeto_investimento, area_restricao)
@@ -198,6 +207,7 @@ WITH latest_projeto AS (
         raw_payload
     FROM bronze.projeto_investimento
     WHERE raw_payload ->> 'id_projeto_investimento' IS NOT NULL
+        AND silver.is_nordeste(raw_payload ->> 'uf_principal')
     ORDER BY raw_payload ->> 'id_projeto_investimento', extracted_at DESC
 )
 INSERT INTO silver.projeto_foto (id_projeto_investimento, ind_foto)
@@ -213,6 +223,10 @@ WITH latest_execucao AS (
         raw_payload, batch_id, extracted_at
     FROM bronze.execucao_fisica
     WHERE raw_payload ->> 'id_execucao_fisica' IS NOT NULL
+        AND raw_payload ->> 'id_projeto_investimento' IN (
+            SELECT raw_payload ->> 'id_projeto_investimento' FROM bronze.projeto_investimento
+            WHERE silver.is_nordeste(raw_payload ->> 'uf_principal')
+        )
     ORDER BY raw_payload ->> 'id_execucao_fisica', extracted_at DESC
 )
 INSERT INTO silver.execucao_fisica (
@@ -241,6 +255,10 @@ WITH latest_execucao AS (
         raw_payload
     FROM bronze.execucao_fisica
     WHERE raw_payload ->> 'id_execucao_fisica' IS NOT NULL
+        AND raw_payload ->> 'id_projeto_investimento' IN (
+            SELECT raw_payload ->> 'id_projeto_investimento' FROM bronze.projeto_investimento
+            WHERE silver.is_nordeste(raw_payload ->> 'uf_principal')
+        )
     ORDER BY raw_payload ->> 'id_execucao_fisica', extracted_at DESC
 )
 INSERT INTO silver.execucao_fisica_indicativo (id_execucao_fisica, id_indicativo, descricao_indicativo)
@@ -256,6 +274,10 @@ WITH latest_execucao AS (
         raw_payload
     FROM bronze.execucao_fisica
     WHERE raw_payload ->> 'id_execucao_fisica' IS NOT NULL
+        AND raw_payload ->> 'id_projeto_investimento' IN (
+            SELECT raw_payload ->> 'id_projeto_investimento' FROM bronze.projeto_investimento
+            WHERE silver.is_nordeste(raw_payload ->> 'uf_principal')
+        )
     ORDER BY raw_payload ->> 'id_execucao_fisica', extracted_at DESC
 )
 INSERT INTO silver.execucao_fisica_motivo (id_execucao_fisica, id_motivo, descricao_motivo)
@@ -274,6 +296,10 @@ WITH latest_empenho AS (
         raw_payload, batch_id, extracted_at
     FROM bronze.empenho
     WHERE raw_payload ->> 'nr_empenho' IS NOT NULL
+        AND raw_payload ->> 'id_projeto_investimento' IN (
+            SELECT raw_payload ->> 'id_projeto_investimento' FROM bronze.projeto_investimento
+            WHERE silver.is_nordeste(raw_payload ->> 'uf_principal')
+        )
     ORDER BY
         raw_payload ->> 'ug_emitente', raw_payload ->> 'nr_empenho', raw_payload ->> 'id_projeto_investimento',
         extracted_at DESC
@@ -325,6 +351,10 @@ WITH latest_contrato AS (
         raw_payload, batch_id, extracted_at
     FROM bronze.contrato
     WHERE raw_payload ->> 'id_contrato' IS NOT NULL
+        AND raw_payload ->> 'id_projeto_investimento' IN (
+            SELECT raw_payload ->> 'id_projeto_investimento' FROM bronze.projeto_investimento
+            WHERE silver.is_nordeste(raw_payload ->> 'uf_principal')
+        )
     ORDER BY raw_payload ->> 'id_contrato', extracted_at DESC
 )
 INSERT INTO silver.contrato (

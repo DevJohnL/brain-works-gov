@@ -86,6 +86,77 @@ CARD_DEFS = [
         },
         "layout": {"row": 16, "col": 0, "size_x": 12, "size_y": 9},
     },
+    {
+        "key": "vg_qtd_obras",
+        "name": "Obras no Nordeste",
+        "sql": "select qtd_obras from gold.mart_visao_geral_nordeste",
+        "display": "scalar",
+        "visualization_settings": {},
+        "layout": {"row": 25, "col": 0, "size_x": 2, "size_y": 4},
+    },
+    {
+        "key": "vg_valor_previsto",
+        "name": "Investimento Previsto (Nordeste)",
+        "sql": "select valor_total_previsto from gold.mart_visao_geral_nordeste",
+        "display": "scalar",
+        "visualization_settings": {},
+        "layout": {"row": 25, "col": 2, "size_x": 3, "size_y": 4},
+    },
+    {
+        "key": "vg_valor_executado",
+        "name": "Investimento Executado (Nordeste)",
+        "sql": "select valor_total_executado from gold.mart_visao_geral_nordeste",
+        "display": "scalar",
+        "visualization_settings": {},
+        "layout": {"row": 25, "col": 5, "size_x": 3, "size_y": 4},
+    },
+    {
+        "key": "vg_pct_execucao",
+        "name": "Execucao Fisica Media",
+        "sql": "select pct_execucao_media from gold.mart_visao_geral_nordeste",
+        "display": "scalar",
+        "visualization_settings": {},
+        "layout": {"row": 25, "col": 8, "size_x": 2, "size_y": 4},
+    },
+    {
+        "key": "vg_qtd_paralisadas",
+        "name": "Obras Paralisadas (Nordeste)",
+        "sql": "select qtd_paralisadas from gold.mart_visao_geral_nordeste",
+        "display": "scalar",
+        "visualization_settings": {},
+        "layout": {"row": 25, "col": 10, "size_x": 2, "size_y": 4},
+    },
+    {
+        "key": "eixo",
+        "name": "Distribuicao de Investimento por Eixo",
+        "sql": (
+            "select eixo, qtd_projetos, valor_previsto "
+            "from gold.mart_distribuicao_por_eixo order by valor_previsto desc"
+        ),
+        "display": "pie",
+        "visualization_settings": {
+            "pie.dimension": "eixo",
+            "pie.metric": "valor_previsto",
+            "pie.show_legend": True,
+        },
+        "layout": {"row": 29, "col": 0, "size_x": 6, "size_y": 8},
+    },
+    {
+        "key": "financeiro_mensal",
+        "name": "Execucao Financeira Mensal",
+        "sql": (
+            "select mes, valor_planejado, valor_executado "
+            "from gold.mart_execucao_financeira_mensal order by mes"
+        ),
+        "display": "line",
+        "visualization_settings": {
+            "graph.dimensions": ["mes"],
+            "graph.metrics": ["valor_planejado", "valor_executado"],
+            "graph.x_axis.title_text": "Mes",
+            "graph.y_axis.title_text": "Valor (R$)",
+        },
+        "layout": {"row": 29, "col": 6, "size_x": 6, "size_y": 8},
+    },
 ]
 
 

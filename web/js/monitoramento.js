@@ -16,16 +16,28 @@
       kpi: true,
     },
     {
+      key: "eixo",
+      title: "Distribuição de Investimento por Eixo",
+      description: "Em que tipo de intervenção o investimento previsto está concentrado.",
+      span: 6,
+    },
+    {
       key: "pareto",
       title: "Pareto de Motivos de Paralisação",
       description: "Quais motivos concentram a maior parte das obras paralisadas.",
       span: 6,
     },
     {
+      key: "financeiro_mensal",
+      title: "Execução Financeira Mensal",
+      description: "Valor planejado x executado por mês, nos lançamentos com data conhecida.",
+      span: 12,
+    },
+    {
       key: "geo",
       title: "Distribuição Geográfica dos Investimentos",
-      description: "Investimento previsto por UF.",
-      span: 6,
+      description: "Investimento previsto por UF (Nordeste).",
+      span: 12,
     },
   ];
 
@@ -41,28 +53,27 @@
       '<div class="panel-card span-12"><div class="panel-empty">' +
       "Dashboards do Metabase ainda não foram provisionados. Rode <code>make metabase-provision</code> e recarregue esta página." +
       "</div></div>";
-    return;
+  } else {
+    grid.innerHTML = available
+      .map(function (s) {
+        return (
+          '<div class="panel-card span-' +
+          s.span +
+          (s.kpi ? " kpi" : "") +
+          '">' +
+          "<header><h2>" +
+          s.title +
+          "</h2><p>" +
+          s.description +
+          "</p></header>" +
+          '<iframe src="' +
+          cardUrls[s.key] +
+          '#titled=false&bordered=false" loading="lazy"></iframe>' +
+          "</div>"
+        );
+      })
+      .join("");
   }
-
-  grid.innerHTML = available
-    .map(function (s) {
-      return (
-        '<div class="panel-card span-' +
-        s.span +
-        (s.kpi ? " kpi" : "") +
-        '">' +
-        "<header><h2>" +
-        s.title +
-        "</h2><p>" +
-        s.description +
-        "</p></header>" +
-        '<iframe src="' +
-        cardUrls[s.key] +
-        '#titled=false&bordered=false" loading="lazy"></iframe>' +
-        "</div>"
-      );
-    })
-    .join("");
 
   var dashLink = document.getElementById("open-full-dashboard");
   if (CONFIG.metabaseDashboardUrl) {
@@ -70,4 +81,118 @@
   } else {
     dashLink.style.display = "none";
   }
+
+  var KPI_DEFS = [
+    { field: "qtd_obras", label: "Obras no Nordeste", format: "int" },
+    { field: "valor_total_previsto", label: "Investimento Previsto", format: "brl" },
+    { field: "valor_total_executado", label: "Investimento Executado", format: "brl" },
+    { field: "pct_execucao_media", label: "Execução Física Média", format: "pct" },
+    { field: "qtd_paralisadas", label: "Obras Paralisadas", format: "int" },
+  ];
+
+  function formatValue(value, format) {
+    if (value === null || value === undefined) return "—";
+    if (format === "brl") {
+      return Number(value).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+        maximumFractionDigits: 0,
+      });
+    }
+    if (format === "pct") return Number(value).toLocaleString("pt-BR") + "%";
+    return Number(value).toLocaleString("pt-BR");
+  }
+
+  function loadKpiStrip() {
+    var el = document.getElementById("kpi-strip");
+    if (!el) return;
+    fetch(CONFIG.postgrestUrl + "/mart_visao_geral_nordeste")
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("PostgREST respondeu " + resp.status);
+        return resp.json();
+      })
+      .then(function (rows) {
+        var row = rows[0];
+        if (!row) return;
+        el.innerHTML = KPI_DEFS.map(function (kpi) {
+          return (
+            '<div class="kpi-card"><span class="kpi-label">' +
+            kpi.label +
+            '</span><span class="kpi-value">' +
+            formatValue(row[kpi.field], kpi.format) +
+            "</span></div>"
+          );
+        }).join("");
+      })
+      .catch(function (err) {
+        el.innerHTML = '<div class="panel-empty">Falha ao carregar KPIs: ' + err.message + "</div>";
+      });
+  }
+
+  function brl(value) {
+    if (value === null || value === undefined) return "não informado";
+    return Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function loadVigenciaTable() {
+    var el = document.getElementById("vigencia-section");
+    if (!el) return;
+    var url =
+      CONFIG.postgrestUrl +
+      "/mart_obras_vigencia?select=nome,situacao,uf,dt_inicial_prevista,dt_final_prevista,percentual_execucao_fisica,dias_de_atraso_projetado,valor_previsto" +
+      "&order=dias_de_atraso_projetado.desc&limit=15";
+
+    fetch(url)
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("PostgREST respondeu " + resp.status);
+        return resp.json();
+      })
+      .then(function (rows) {
+        var rowsHtml = rows
+          .map(function (obra) {
+            var pct = obra.percentual_execucao_fisica === null ? 0 : Math.max(0, Math.min(100, obra.percentual_execucao_fisica));
+            return (
+              "<tr>" +
+              "<td>" +
+              "<div class=\"vigencia-nome\">" + escapeHtml(obra.nome || "Obra sem nome") + "</div>" +
+              "<div class=\"vigencia-meta\">" + escapeHtml(obra.uf || "") + " — " + escapeHtml(obra.situacao || "") + "</div>" +
+              "</td>" +
+              "<td class=\"vigencia-datas\">" + (obra.dt_inicial_prevista || "?") + " → " + (obra.dt_final_prevista || "?") + "</td>" +
+              "<td>" + brl(obra.valor_previsto) + "</td>" +
+              "<td>" +
+              '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+              '<span class="progress-label">' + (obra.percentual_execucao_fisica === null ? "não informado" : pct.toFixed(0) + "%") + "</span>" +
+              "</td>" +
+              "<td class=\"vigencia-atraso\">" + (obra.dias_de_atraso_projetado === null ? "—" : Number(obra.dias_de_atraso_projetado).toLocaleString("pt-BR") + " dias") + "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+
+        el.innerHTML =
+          '<div class="panel-card span-12">' +
+          "<header><h2>Vigência e Progresso</h2><p>Obras com maior atraso projetado sobre o prazo previsto (início → fim).</p></header>" +
+          '<div class="vigencia-table-wrap">' +
+          '<table class="vigencia-table">' +
+          "<thead><tr><th>Obra</th><th>Vigência prevista</th><th>Valor previsto</th><th>Execução física</th><th>Atraso projetado</th></tr></thead>" +
+          "<tbody>" +
+          rowsHtml +
+          "</tbody>" +
+          "</table>" +
+          "</div>" +
+          "</div>";
+      })
+      .catch(function (err) {
+        el.innerHTML = '<div class="panel-card span-12"><div class="panel-empty">Falha ao carregar vigência: ' + err.message + "</div></div>";
+      });
+  }
+
+  loadKpiStrip();
+  loadVigenciaTable();
 })();

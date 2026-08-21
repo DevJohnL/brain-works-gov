@@ -72,6 +72,55 @@ models:
         tests:
           - not_null
 
+  - name: mart_visao_geral_nordeste
+    description: >
+      Etapa 03 — uma linha com KPIs agregados do escopo Nordeste (qtd_obras,
+      valor_total_previsto, valor_total_executado, pct_execucao_media,
+      qtd_paralisadas). Equivalente ao "Qual o orçamento?" do GovHub.
+    columns:
+      - name: qtd_obras
+        tests:
+          - not_null
+
+  - name: mart_distribuicao_por_eixo
+    description: >
+      Etapa 03 — qtd_projetos e valor_previsto por eixo (categoria de
+      investimento: Econômico, Social, Administrativo, Militar). Equivalente
+      ao donut "distribuição de orçamento por ação" do GovHub.
+    columns:
+      - name: eixo
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_execucao_financeira_mensal
+    description: >
+      Etapa 03 — série mensal (grão mês) de valor planejado x executado,
+      equivalente ao "Histórico Orçamentário" do GovHub. Cobre só os
+      lançamentos com dt_movimento preenchido (~17% do total — baixa
+      cobertura de data_emissao em empenho, quase total em contrato).
+    columns:
+      - name: mes
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_obras_vigencia
+    description: >
+      Etapa 03 — grão de projeto com vigência prevista (início/fim) e
+      execução física/financeira, exposto via PostgREST para a tabela de
+      vigência/progresso do front-end (componente próprio, inspirado na
+      tabela de contratos do GovHub — Metabase não tem um gráfico nativo
+      para barra de progresso por intervalo de datas).
+    columns:
+      - name: sk_projeto
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_projeto')
+              field: sk_projeto
+
   - name: mart_mapa_obras_resumo
     description: >
       Grão de projeto (um pin representativo por obra) — usado na carga

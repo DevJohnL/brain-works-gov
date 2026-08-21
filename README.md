@@ -1,11 +1,12 @@
 # Brain Works Gov
 
-Pipeline analítico de ponta a ponta sobre os dados abertos do **Obrasgov.br** — o Cadastro Integrado de Projetos de Investimentos da Administração Pública Federal (Decreto nº 10.496/2020). Extrai, versiona, modela e visualiza o ciclo de vida completo de mais de **130 mil obras públicas** em todo o Brasil: do cadastro orçamentário à conclusão (ou paralisação).
+Pipeline analítico de ponta a ponta sobre os dados abertos do **Obrasgov.br** — o Cadastro Integrado de Projetos de Investimentos da Administração Pública Federal (Decreto nº 10.496/2020). Extrai, versiona, modela e visualiza o ciclo de vida completo das obras públicas da **região Nordeste** (~45,7 mil projetos): do cadastro orçamentário à conclusão (ou paralisação).
 
-Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronze/Silver/Gold) → transformação e testes em **dbt** (Star Schema de Kimball) → orquestração em **Apache Airflow** via **Cosmos** → storytelling analítico no **Metabase**, consumido por um **front-end** próprio (mapa interativo + painel de monitoramento). Tudo containerizado com **Docker Compose** — `make up` sobe a stack inteira **já com dados reais pré-carregados**, sem esperar a ingestão em tempo real.
+Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronze/Silver/Gold) → transformação e testes em **dbt** (Star Schema de Kimball) → orquestração em **Apache Airflow** via **Cosmos** → storytelling analítico no **Metabase**, consumido por um **front-end** próprio (mapa interativo + painel de monitoramento, identidade visual inspirada no [GovHub](https://gov-hub.io/govhub/dashboards/)). Tudo containerizado com **Docker Compose** — `make up` sobe a stack inteira **já com dados reais pré-carregados**, sem esperar a ingestão em tempo real.
 
 ## Índice
 
+- [Escopo geográfico: Nordeste](#escopo-geográfico-nordeste)
 - [Front-end de apresentação](#front-end-de-apresentação)
 - [Arquitetura](#arquitetura)
 - [Contrato de dados da API](#contrato-de-dados-da-api)
@@ -17,13 +18,32 @@ Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronz
 - [Qualidade de dados e decisões de engenharia](#qualidade-de-dados-e-decisões-de-engenharia)
 - [Status do projeto](#status-do-projeto)
 
+## Escopo geográfico: Nordeste
+
+A partir da Etapa 03, o sistema opera só com obras das 9 UFs do Nordeste (`AL, BA, CE, MA, PB, PE, PI, RN, SE`) — decisão deliberada para a experiência de apresentação não depender de uma máquina robusta. O filtro entra a partir da **Silver** (`silver.is_nordeste(uf)`, em `sql/silver/001_create_schema.sql`); a ingestão Python e a Bronze continuam trazendo o Brasil inteiro, sem alteração.
+
+| | Brasil (antes) | Nordeste (agora) | Redução |
+|---|---|---|---|
+| Projetos | 130.101 | 45.678 | -64,9% |
+| Lançamentos financeiros | 96.725 | 32.658 | -66,2% |
+| Pins no mapa | 193.966 | 77.303 | -60,1% |
+| Seed pré-ingerido | ~80 MB | ~30 MB | -61% |
+
+Como não há FK entre as tabelas Silver (cada uma lê direto do bronze correspondente), o filtro é replicado nos 4 pontos de entrada (`projeto_investimento`, `execucao_fisica`, `empenho`, `contrato`) — ver `sql/silver/002_transform_load.sql`. A partir daí, staging/marts do dbt herdam o filtro automaticamente, sem precisar de mudança model a model.
+
 ## Front-end de apresentação
 
-Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveita a camada de BI já construída em vez de duplicar lógica de gráfico — ela só embute o que o Metabase já provisiona e lê a camada Gold direto via PostgREST.
+Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveita a camada de BI já construída em vez de duplicar lógica de gráfico — ela só embute o que o Metabase já provisiona e lê a camada Gold direto via PostgREST. Identidade visual inspirada no [GovHub](https://gov-hub.io/govhub/dashboards/): fonte **Inter**, header roxo (`#7A34F3`) com aba ativa laranja (`#F19F42`), cards com borda fina/radius 8px/sombra sutil.
 
-**Mapa de obras** (`web/index.html`) — Leaflet + clusterização, um pin por obra (~128 mil), colorido por situação (com glifo próprio em cada cor, já que 6 categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
+**Mapa de obras** (`web/index.html`) — Leaflet + clusterização, um pin por obra do Nordeste (~45 mil), colorido por situação (com glifo próprio em cada cor, já que 6 categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
 
-**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — os 4 cards do dashboard Metabase (risco de gestão, Pareto de paralisações, capital congelado, distribuição geográfica) embutidos via *public sharing* em seções com layout próprio, inspirado em dashboards de gestão pública como o [GovHub](https://gov-hub.io/govhub/dashboards/).
+**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — estruturado como o GovHub, respondendo perguntas equivalentes com os dados que temos:
+
+- **KPIs de visão geral** (nativos, direto do PostgREST — sem iframe): obras no Nordeste, investimento previsto/executado, execução física média, obras paralisadas.
+- **Distribuição de investimento por eixo** (donut) — equivalente ao "orçamento por ação" do GovHub.
+- **Execução financeira mensal** (linha, planejado x executado) — equivalente ao "Histórico Orçamentário" do GovHub.
+- **Risco de gestão**, **Pareto de paralisações + capital congelado**, **distribuição geográfica por UF** — os 3 eixos já existentes, embutidos via *public sharing* do Metabase.
+- **Vigência e Progresso** — tabela com barra de progresso real (início → fim previsto, % de execução física), componente próprio em HTML/JS lendo `mart_obras_vigencia` via PostgREST, já que o Metabase não tem um gráfico nativo pra isso. Inspirada na tabela de contratos do GovHub.
 
 **Botão "Atualizar dados"** — dispara a DAG `obrasgov_pipeline` direto do browser via API REST do Airflow (CORS + usuário dedicado `web_trigger`, role `Op`) e acompanha o status por polling. O mapa e o painel continuam mostrando os dados já carregados enquanto a ingestão roda em segundo plano — sem travar a demonstração.
 
@@ -47,7 +67,7 @@ flowchart LR
         BZ[("Bronze<br/>JSONB raw")]
         SV[("Silver<br/>tipada, deduplicada")]
         GD[("Gold<br/>Star Schema Kimball")]
-        BZ -->|"SQL: -&gt;&gt;, jsonb_array_elements<br/>cast estrito, higienização"| SV
+        BZ -->|"SQL: -&gt;&gt;, jsonb_array_elements<br/>cast estrito, higienização<br/>+ filtro Nordeste (silver.is_nordeste)"| SV
         SV -->|"dbt run + dbt test<br/>dbt snapshot (SCD2)"| GD
     end
 
@@ -159,17 +179,20 @@ Duas tabelas fato, **deliberadamente separadas** — vistoria/medição (`fct_ex
 
 `dim_orgao` é uma dimensão conformada: reúne toda organização que aparece em qualquer papel — órgão responsável, executor, repassador, tomador, fornecedor de contrato ou credor de empenho.
 
-Sobre essas seis tabelas, quatro **marts de apresentação** (`mart_risco_execucao`, `mart_pareto_motivos_paralisacao`, `mart_capital_congelado`, `mart_distribuicao_geografica`) alimentam diretamente o Metabase — ver seção seguinte. Mais dois marts, de grão geográfico (`mart_mapa_obras`, um pin por ponto de obra; `mart_mapa_obras_resumo`, um pin representativo por projeto), alimentam o mapa do front-end via PostgREST — as coordenadas vêm do WKT em `pin` (`silver.projeto_pin`), não das colunas dedicadas `latitude`/`longitude` (ver achado de qualidade abaixo).
+Sobre essas seis tabelas, oito **marts de apresentação** alimentam diretamente o Metabase: os quatro originais (`mart_risco_execucao`, `mart_pareto_motivos_paralisacao`, `mart_capital_congelado`, `mart_distribuicao_geografica`) e mais quatro da Etapa 03 — `mart_visao_geral_nordeste` (KPIs agregados), `mart_distribuicao_por_eixo` (investimento por categoria), `mart_execucao_financeira_mensal` (série temporal) e `mart_obras_vigencia` (vigência/progresso, consumido pelo front-end via PostgREST, não pelo Metabase). Mais dois marts de grão geográfico (`mart_mapa_obras`, um pin por ponto de obra; `mart_mapa_obras_resumo`, um pin representativo por projeto) alimentam o mapa via PostgREST — as coordenadas vêm do WKT em `pin` (`silver.projeto_pin`), não das colunas dedicadas `latitude`/`longitude` (ver achado de qualidade abaixo).
 
-**Qualidade (dbt)**: 44 testes automatizados — `unique`/`not_null` em todas as PKs e surrogate keys, `relationships` entre as fatos e suas dimensões, `accepted_values` no campo `situacao` (`Cadastrada`, `Em execução`, `Paralisada`, `Concluída`, `Cancelada`, `Inacabada` — os únicos valores observados numa amostragem de 5 mil projetos reais). Histórico de mudanças de status via `dbt snapshot` (SCD Type 2) em `snap_projeto_situacao`.
+**Qualidade (dbt)**: 52 testes automatizados — `unique`/`not_null` em todas as PKs e surrogate keys, `relationships` entre as fatos e suas dimensões, `accepted_values` no campo `situacao` (`Cadastrada`, `Em execução`, `Paralisada`, `Concluída`, `Cancelada`, `Inacabada` — os únicos valores observados numa amostragem de 5 mil projetos reais). Histórico de mudanças de status via `dbt snapshot` (SCD Type 2) em `snap_projeto_situacao`.
 
 ## Dashboards de storytelling analítico
 
-Provisionados via API (`metabase/provision_dashboards.py`, idempotente — `make metabase-provision`), com dados reais de produção:
+Provisionados via API (`metabase/provision_dashboards.py`, idempotente — `make metabase-provision`), com dados reais de produção (escopo Nordeste):
 
-1. **Risco de gestão** — dispersão execução financeira × física por projeto. Isola o quadrante de risco: dinheiro empenhado/contratado sem obra física correspondente andando.
-2. **Pareto de paralisações + capital congelado** — motivos de paralisação ranqueados (o principal, isoladamente, responde por **75,6%** dos projetos parados: *"Revisão de projeto básico"*) e o KPI de capital comprometido e não executado represado nesses projetos: **R$ 447,7 milhões em 814 obras**.
-3. **Mapa coroplético por UF** — distribuição geográfica do investimento previsto, com filtro por ano de cadastro do projeto. Usa um GeoJSON customizado dos estados brasileiros (o Metabase só traz EUA/mundo por padrão).
+1. **Visão geral** — KPIs de obras/investimento/execução (renderizados nativamente no front-end, não em iframe) e donut de distribuição por eixo de investimento (Econômico 54%, Não informado 21%, Social 18%, Administrativo 6%, Militar <1%).
+2. **Execução financeira mensal** — linha planejado x executado por mês, nos lançamentos com data conhecida.
+3. **Risco de gestão** — dispersão execução financeira × física por projeto. Isola o quadrante de risco: dinheiro empenhado/contratado sem obra física correspondente andando.
+4. **Pareto de paralisações + capital congelado** — motivos de paralisação ranqueados e o KPI de capital comprometido e não executado represado nesses projetos: **R$ 73,9 milhões em 353 obras** (escopo Nordeste).
+5. **Mapa coroplético por UF** — distribuição geográfica do investimento previsto entre as 9 UFs do Nordeste, com filtro por ano de cadastro do projeto. Usa um GeoJSON customizado dos estados brasileiros (o Metabase só traz EUA/mundo por padrão).
+6. **Vigência e Progresso** — tabela com barra de progresso (front-end, não Metabase — ver seção de front-end).
 
 ## Orquestração (Airflow + Cosmos)
 
@@ -214,7 +237,7 @@ make ingest                 # ingestão Bronze (todos os endpoints; ~15-20 min p
 make silver                 # Bronze -> Silver
 make dbt-deps                # instala os packages do dbt (dbt_utils)
 make dbt-run                 # Silver -> Gold
-make dbt-test                 # 44 testes de qualidade
+make dbt-test                 # 52 testes de qualidade
 make dbt-snapshot            # captura o SCD2 de situação
 make metabase-provision      # reprovisiona dashboards fora do compose, se preciso
 make seed-dump                # regenera seed/obrasgov_silver_gold.dump a partir dos dados atuais
@@ -249,7 +272,9 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 - **Colunas `latitude`/`longitude` de `projeto_pin` são não-confiáveis**: em 193.705 de 193.709 pins (99,998%), a API devolve o mesmo valor absoluto nos dois campos dedicados, com o sinal da longitude invertido — ou seja, a coluna `longitude` não é longitude nenhuma. As coordenadas corretas só existem no texto WKT do campo `pin` (`POINT(lon lat)`, às vezes com espaço, às vezes sem). `stg_projeto_pin` (dbt) ignora as colunas dedicadas e faz o parse do WKT via regex — usado pelo mapa do front-end. Um resíduo de 29 pins (0,02%) ainda cai fora de um bounding-box plausível do Brasil mesmo depois do parse; volume desprezível, não tratado.
 - **`plano_interno` do empenho** excede o tamanho inicialmente estimado (`VARCHAR(50)` → `VARCHAR(100)`).
 - **Capital congelado**: `valor_acumulado_contrato` frequentemente supera o valor original do contrato (aditivos elevam o executado acima do previsto). Sem piso em zero por lançamento, a sobre-execução em alguns contratos compensaria artificialmente o capital represado em outros, chegando a inverter o sinal do KPI.
-- **Período do mapa geográfico**: apenas ~13% dos empenhos têm `data_emissao` preenchida na API. O mart de distribuição geográfica usa `ano_cadastro` do projeto (100% de cobertura) em vez da data do lançamento financeiro.
+- **Período do mapa geográfico**: apenas ~13% dos empenhos têm `data_emissao` preenchida na API. O mart de distribuição geográfica usa `ano_cadastro` do projeto (100% de cobertura) em vez da data do lançamento financeiro. Pela mesma razão, `mart_execucao_financeira_mensal` (Etapa 03) cobre só os ~17% de lançamentos com `dt_movimento` conhecido — cobertura de `data_emissao` em empenho é de só ~11%, quase total em contrato.
+- **`valor_acumulado_contrato` com outliers extremos**: um contrato chegou a acumular R$ 171 bilhões contra R$ 1,17 bilhão de valor global (aditivo mal registrado na origem). Sem piso por lançamento, `mart_visao_geral_nordeste.valor_total_executado` saía 13x maior que o previsto (R$ 1,3 trilhão) — corrigido com `LEAST(executado, valor_principal)` por lançamento, mesmo padrão já usado em `mart_capital_congelado`.
+- **Datas-sentinela em `dt_final_prevista`**: 6 de 26.433 obras tinham datas fora de qualquer intervalo plausível (`1900-01-01`, e um caso em `2115`), inflando `dias_de_atraso_projetado` para até 46 mil dias — apareceriam como as primeiras linhas ao ordenar a tabela de Vigência e Progresso por "maior atraso". `mart_obras_vigencia` filtra para o intervalo `[2000-01-01, 2035-01-01]`.
 - **Dependências do Airflow x dbt**: o *constraints file* oficial do Airflow é obrigatório ao instalar dbt-core/Cosmos por cima da imagem base — sem ele, o resolver do pip trava em *ResolutionTooDeep*. Isso também fixa a versão real do dbt-core (1.8.x) mais atrás da mais recente, o que exigiu compatibilizar a sintaxe dos testes genéricos no `schema.yml`.
 
 ## Status do projeto
@@ -275,5 +300,15 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 | 17 | Front-end — Botão de atualização de dados | ✅ |
 | 18 | Docker Compose — integração final | ✅ |
 | 19 | README.md — Etapa 02 | ✅ |
+| 20 | Silver — filtro região Nordeste | ✅ |
+| 21 | dbt Gold — rebuild Nordeste-only | ✅ |
+| 22 | Novos marts — Visão Geral + Distribuição por Eixo | ✅ |
+| 23 | Novo mart — Execução Financeira Mensal | ✅ |
+| 24 | Novo mart — Vigência e Progresso das obras | ✅ |
+| 25 | Metabase — novos cards + reprovisionamento | ✅ |
+| 26 | Front-end — restyle visual GovHub | ✅ |
+| 27 | Front-end — Painel de Monitoramento expandido | ✅ |
+| 28 | Seed + PostgREST — atualização Nordeste-only | ✅ |
+| 29 | README.md — Etapa 03 | ✅ |
 
 Acompanhamento detalhado das tarefas: board Kanban no Notion.

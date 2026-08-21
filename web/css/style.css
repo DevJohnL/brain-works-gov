@@ -1,12 +1,17 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+
 :root {
   --surface: #fcfcfb;
   --surface-plane: #f9f9f7;
   --ink-primary: #0b0b0b;
   --ink-secondary: #52514e;
   --ink-muted: #898781;
-  --hairline: #e1e0d9;
+  --hairline: #e2e8f0;
   --border: rgba(11, 11, 11, 0.1);
-  --brand: #2a78d6;
+  --brand: #7a34f3;
+  --brand-ink: #ffffff;
+  --accent: #f19f42;
+  --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 
   --status-cadastrada: #898781;
   --status-em-execucao: #2a78d6;
@@ -24,7 +29,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink-primary);
   background: var(--surface-plane);
 }
@@ -34,9 +39,9 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--hairline);
+  padding: 12px 20px;
+  background: var(--brand);
+  border-bottom: none;
   position: relative;
   z-index: 1000;
 }
@@ -47,6 +52,7 @@ body {
   gap: 10px;
   font-weight: 700;
   font-size: 15px;
+  color: var(--brand-ink);
   white-space: nowrap;
 }
 
@@ -54,7 +60,7 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--accent);
   flex: none;
 }
 
@@ -64,21 +70,26 @@ body {
 }
 
 .app-header nav a {
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
   text-decoration: none;
-  color: var(--ink-secondary);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .app-header nav a:hover {
-  background: var(--surface-plane);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--brand-ink);
 }
 
 .app-header nav a.active {
-  color: var(--ink-primary);
-  background: #eef3fb;
+  color: var(--brand-ink);
+  background: var(--accent);
+}
+
+.app-header .update-status {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .app-main {
@@ -92,13 +103,12 @@ body {
   background: var(--surface-plane);
 }
 
-/* Botão de atualização de dados (wired na tarefa 17) */
 .update-button {
-  border: 1px solid var(--border);
+  border: none;
   background: var(--surface);
-  color: var(--ink-primary);
+  color: var(--brand);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 7px 14px;
   border-radius: 8px;
   cursor: pointer;
@@ -106,7 +116,8 @@ body {
 }
 
 .update-button:hover {
-  background: var(--surface-plane);
+  background: var(--accent);
+  color: var(--brand-ink);
 }
 
 .update-button[disabled] {
@@ -120,18 +131,17 @@ body {
   white-space: nowrap;
 }
 
-/* Legenda do mapa */
 .map-legend {
   position: absolute;
   bottom: 20px;
   left: 12px;
   z-index: 500;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 0.8px solid var(--hairline);
+  border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow);
   max-width: 220px;
 }
 
@@ -160,7 +170,6 @@ body {
   border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
-/* Pins */
 .bwg-pin {
   display: flex;
   align-items: center;
@@ -175,7 +184,6 @@ body {
   line-height: 1;
 }
 
-/* Popup / modal de detalhes */
 .bwg-popup h4 {
   margin: 0 0 4px;
   font-size: 14px;
@@ -193,9 +201,14 @@ body {
   background: var(--brand);
   color: #fff;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.bwg-popup button:hover {
+  background: var(--accent);
 }
 
 .modal-overlay {
@@ -214,7 +227,7 @@ body {
 
 .modal-card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: 8px;
   max-width: 480px;
   width: calc(100% - 32px);
   max-height: calc(100vh - 64px);
@@ -272,7 +285,6 @@ body {
   position: relative;
 }
 
-/* Painel de Planejamento e Monitoramento */
 .panel-main {
   height: calc(100vh - 53px);
   overflow-y: auto;
@@ -316,11 +328,49 @@ body {
 
 .panel-card {
   background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
+  border: 0.8px solid var(--hairline);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.panel-card header h2 {
+  color: var(--ink-primary);
+}
+
+.kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto 16px;
+}
+
+.kpi-card {
+  flex: 1 1 160px;
+  background: var(--surface);
+  border: 0.8px solid var(--hairline);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  padding: 14px 16px;
+}
+
+.kpi-card .kpi-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand);
+  margin-bottom: 6px;
+}
+
+.kpi-card .kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ink-primary);
 }
 
 .panel-card header {
@@ -372,6 +422,81 @@ body {
   text-align: center;
   color: var(--ink-muted);
   font-size: 13px;
+}
+
+.vigencia-section {
+  max-width: 1180px;
+  margin: 16px auto 0;
+}
+
+.vigencia-table-wrap {
+  overflow-x: auto;
+}
+
+.vigencia-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.vigencia-table th {
+  text-align: left;
+  padding: 10px 14px;
+  background: var(--surface-plane);
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+
+.vigencia-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+
+.vigencia-nome {
+  font-weight: 600;
+  color: var(--ink-primary);
+  max-width: 320px;
+}
+
+.vigencia-meta {
+  color: var(--ink-muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.vigencia-datas,
+.vigencia-atraso {
+  white-space: nowrap;
+  color: var(--ink-secondary);
+}
+
+.progress-bar {
+  width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hairline);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999px;
+}
+
+.progress-label {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  vertical-align: middle;
 }
 
 @media (max-width: 900px) {
