@@ -2,10 +2,11 @@
 
 Pipeline analítico de ponta a ponta sobre os dados abertos do **Obrasgov.br** — o Cadastro Integrado de Projetos de Investimentos da Administração Pública Federal (Decreto nº 10.496/2020). Extrai, versiona, modela e visualiza o ciclo de vida completo de mais de **130 mil obras públicas** em todo o Brasil: do cadastro orçamentário à conclusão (ou paralisação).
 
-Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronze/Silver/Gold) → transformação e testes em **dbt** (Star Schema de Kimball) → orquestração em **Apache Airflow** via **Cosmos** → storytelling analítico no **Metabase**. Tudo containerizado com **Docker Compose**.
+Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronze/Silver/Gold) → transformação e testes em **dbt** (Star Schema de Kimball) → orquestração em **Apache Airflow** via **Cosmos** → storytelling analítico no **Metabase**, consumido por um **front-end** próprio (mapa interativo + painel de monitoramento). Tudo containerizado com **Docker Compose** — `make up` sobe a stack inteira **já com dados reais pré-carregados**, sem esperar a ingestão em tempo real.
 
 ## Índice
 
+- [Front-end de apresentação](#front-end-de-apresentação)
 - [Arquitetura](#arquitetura)
 - [Contrato de dados da API](#contrato-de-dados-da-api)
 - [Modelo dimensional (Star Schema)](#modelo-dimensional-star-schema)
@@ -15,6 +16,22 @@ Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronz
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Qualidade de dados e decisões de engenharia](#qualidade-de-dados-e-decisões-de-engenharia)
 - [Status do projeto](#status-do-projeto)
+
+## Front-end de apresentação
+
+Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveita a camada de BI já construída em vez de duplicar lógica de gráfico — ela só embute o que o Metabase já provisiona e lê a camada Gold direto via PostgREST.
+
+**Mapa de obras** (`web/index.html`) — Leaflet + clusterização, um pin por obra (~128 mil), colorido por situação (com glifo próprio em cada cor, já que 6 categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
+
+**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — os 4 cards do dashboard Metabase (risco de gestão, Pareto de paralisações, capital congelado, distribuição geográfica) embutidos via *public sharing* em seções com layout próprio, inspirado em dashboards de gestão pública como o [GovHub](https://gov-hub.io/govhub/dashboards/).
+
+**Botão "Atualizar dados"** — dispara a DAG `obrasgov_pipeline` direto do browser via API REST do Airflow (CORS + usuário dedicado `web_trigger`, role `Op`) e acompanha o status por polling. O mapa e o painel continuam mostrando os dados já carregados enquanto a ingestão roda em segundo plano — sem travar a demonstração.
+
+| Serviço | URL |
+|---|---|
+| Mapa de obras | `http://localhost:8081` |
+| Painel de monitoramento | `http://localhost:8081/monitoramento.html` |
+| API do mapa (PostgREST) | `http://localhost:3001` |
 
 ## Arquitetura
 
@@ -34,25 +51,34 @@ flowchart LR
         SV -->|"dbt run + dbt test<br/>dbt snapshot (SCD2)"| GD
     end
 
+    SEED[("seed/*.dump<br/>Silver+Gold pré-ingeridos")] -.->|"db-seed (1x, idempotente)"| pg
+
     subgraph orch["Orquestração"]
         AF["Apache Airflow<br/>+ Cosmos"]
     end
 
-    subgraph viz["Consumo"]
+    subgraph bi["BI"]
         MB["Metabase<br/>storytelling analítico"]
+    end
+
+    subgraph web["Front-end (web/)"]
+        PGRST["PostgREST<br/>REST sobre a Gold"]
+        SITE["Mapa + Painel<br/>HTML/CSS/JS puro"]
     end
 
     API --> PY --> BZ
     AF -.->|"orquestra cada etapa"| ingest
     AF -.->|"tarefas granulares por model/teste"| pg
-    GD --> MB
+    AF -.->|"botão Atualizar dados<br/>(API REST + CORS)"| SITE
+    GD --> MB --> SITE
+    GD --> PGRST --> SITE
 
     style BZ fill:#cd7f32,color:#fff
     style SV fill:#b0b0b0,color:#000
     style GD fill:#d4af37,color:#000
 ```
 
-Toda a stack roda em containers Docker numa rede *bridge* única (`docker-compose.yml`), com um único Postgres hospedando três bases lógicas separadas: o Data Warehouse (`obrasgov`), os metadados do Airflow (`airflow`) e os do Metabase (`metabase`).
+Toda a stack roda em containers Docker numa rede *bridge* única (`docker-compose.yml`), com um único Postgres hospedando três bases lógicas separadas: o Data Warehouse (`obrasgov`), os metadados do Airflow (`airflow`) e os do Metabase (`metabase`). Serviços *one-shot* (`db-seed`, `postgrest-setup`, `metabase-provision`) preparam dados/permissões/dashboards na subida e depois saem — não ficam residentes.
 
 ## Contrato de dados da API
 
@@ -133,9 +159,9 @@ Duas tabelas fato, **deliberadamente separadas** — vistoria/medição (`fct_ex
 
 `dim_orgao` é uma dimensão conformada: reúne toda organização que aparece em qualquer papel — órgão responsável, executor, repassador, tomador, fornecedor de contrato ou credor de empenho.
 
-Sobre essas seis tabelas, quatro **marts de apresentação** (`mart_risco_execucao`, `mart_pareto_motivos_paralisacao`, `mart_capital_congelado`, `mart_distribuicao_geografica`) alimentam diretamente o Metabase — ver seção seguinte.
+Sobre essas seis tabelas, quatro **marts de apresentação** (`mart_risco_execucao`, `mart_pareto_motivos_paralisacao`, `mart_capital_congelado`, `mart_distribuicao_geografica`) alimentam diretamente o Metabase — ver seção seguinte. Mais dois marts, de grão geográfico (`mart_mapa_obras`, um pin por ponto de obra; `mart_mapa_obras_resumo`, um pin representativo por projeto), alimentam o mapa do front-end via PostgREST — as coordenadas vêm do WKT em `pin` (`silver.projeto_pin`), não das colunas dedicadas `latitude`/`longitude` (ver achado de qualidade abaixo).
 
-**Qualidade (dbt)**: 35 testes automatizados — `unique`/`not_null` em todas as PKs e surrogate keys, `relationships` entre as fatos e suas dimensões, `accepted_values` no campo `situacao` (`Cadastrada`, `Em execução`, `Paralisada`, `Concluída`, `Cancelada`, `Inacabada` — os únicos valores observados numa amostragem de 5 mil projetos reais). Histórico de mudanças de status via `dbt snapshot` (SCD Type 2) em `snap_projeto_situacao`.
+**Qualidade (dbt)**: 44 testes automatizados — `unique`/`not_null` em todas as PKs e surrogate keys, `relationships` entre as fatos e suas dimensões, `accepted_values` no campo `situacao` (`Cadastrada`, `Em execução`, `Paralisada`, `Concluída`, `Cancelada`, `Inacabada` — os únicos valores observados numa amostragem de 5 mil projetos reais). Histórico de mudanças de status via `dbt snapshot` (SCD Type 2) em `snap_projeto_situacao`.
 
 ## Dashboards de storytelling analítico
 
@@ -166,20 +192,33 @@ Pré-requisitos: Docker + Docker Compose.
 
 ```bash
 cp .env.example .env        # ajuste os valores se quiser (senhas, chaves, etc.)
-make up                     # sobe Postgres, Airflow (webserver+scheduler) e Metabase
+make up                     # sobe TUDO — Postgres já com dados, Airflow, Metabase, PostgREST, front-end
+```
+
+Isso é o suficiente: `make up` (= `docker compose up -d --build`) já traz o Data Warehouse **pré-carregado** via `seed/obrasgov_silver_gold.dump` (serviço `db-seed`, idempotente — só restaura se as tabelas estiverem vazias), provisiona os dashboards do Metabase (`metabase-provision`) e libera o acesso somente-leitura do PostgREST (`postgrest-setup`). Não é preciso esperar a ingestão real (~40 min pelo rate limit da API pública) para ver o mapa e o painel funcionando.
+
+| Serviço | URL | Credenciais |
+|---|---|---|
+| **Mapa de obras** | `http://localhost:8081` | — |
+| **Painel de monitoramento** | `http://localhost:8081/monitoramento.html` | — |
+| Airflow | `http://localhost:8080` | `AIRFLOW_ADMIN_*` no `.env` |
+| Metabase | `http://localhost:3000` | `METABASE_ADMIN_*` no `.env` |
+| PostgREST (API do mapa) | `http://localhost:3001` | somente leitura, sem auth |
+
+Para ver a ingestão real rodando, clique em **"Atualizar dados"** no site (ou dispare manualmente pelo Airflow) — a DAG `obrasgov_pipeline` também está agendada para rodar diariamente por conta própria. O mapa e o painel continuam de pé com os dados do seed enquanto isso.
+
+Comandos para rodar cada etapa do pipeline de dados isoladamente (fora do Airflow, útil em desenvolvimento):
+
+```bash
 make ingest                 # ingestão Bronze (todos os endpoints; ~15-20 min pelo rate limit)
 make silver                 # Bronze -> Silver
 make dbt-deps                # instala os packages do dbt (dbt_utils)
 make dbt-run                 # Silver -> Gold
-make dbt-test                 # 35 testes de qualidade
+make dbt-test                 # 44 testes de qualidade
 make dbt-snapshot            # captura o SCD2 de situação
-make metabase-provision      # cria a conexão, o mapa do Brasil e o dashboard
+make metabase-provision      # reprovisiona dashboards fora do compose, se preciso
+make seed-dump                # regenera seed/obrasgov_silver_gold.dump a partir dos dados atuais
 ```
-
-- Airflow: `http://localhost:8080` (usuário/senha em `AIRFLOW_ADMIN_*` no `.env`)
-- Metabase: `http://localhost:3000` (usuário/senha em `METABASE_ADMIN_*` no `.env`)
-
-Depois do primeiro `make up`, a DAG `obrasgov_pipeline` no Airflow já roda o pipeline completo (ingestão → Silver → Gold → snapshot) sozinha, agendada diariamente — os comandos `make` acima são o caminho manual/de desenvolvimento para rodar cada etapa isoladamente.
 
 Outros targets úteis: `make psql` (shell no Data Warehouse), `make dbt-docs` (documentação navegável do dbt), `make logs`, `make down`, `make clean` (derruba containers **e** volumes).
 
@@ -192,11 +231,14 @@ sql/silver/              # DDL + transform Bronze -> Silver (flatten, cast, dedu
 dbt/brain_works_gov/
   models/staging/        # passthrough 1:1 sobre a Silver
   models/intermediate/    # regras de grão (dedup, união de organizações)
-  models/marts/gold/       # Star Schema (dims + fatos) + marts de apresentação
+  models/marts/gold/       # Star Schema (dims + fatos) + marts de apresentação + marts de mapa
   snapshots/                # SCD2 de situação do projeto
 airflow/dags/              # DAG obrasgov_pipeline (Cosmos)
-metabase/                  # provisionamento do dashboard via API
-docker-compose.yml, Makefile, docker/postgres/
+metabase/                  # provisionamento do dashboard via API (dashboard + public sharing)
+web/                       # front-end estático — mapa (Leaflet) + painel (embeds Metabase)
+seed/                      # dump pré-ingerido (Silver+Gold+Snapshots) restaurado no primeiro up
+docker/postgres/            # scripts dos serviços one-shot (seed, permissões do PostgREST)
+docker-compose.yml, Makefile
 ```
 
 ## Qualidade de dados e decisões de engenharia
@@ -204,6 +246,7 @@ docker-compose.yml, Makefile, docker/postgres/
 Alguns achados reais ao validar o pipeline contra a API em produção (não hipotéticos — encontrados rodando com dados de verdade):
 
 - **Coordenadas corrompidas na origem**: alguns `pins` de projeto vêm com `latitude`/`longitude` truncadas ou em UTM (metros) em vez de graus decimais. A Silver descarta para `NULL` qualquer valor fora do intervalo geográfico válido em vez de estourar o cast estrito.
+- **Colunas `latitude`/`longitude` de `projeto_pin` são não-confiáveis**: em 193.705 de 193.709 pins (99,998%), a API devolve o mesmo valor absoluto nos dois campos dedicados, com o sinal da longitude invertido — ou seja, a coluna `longitude` não é longitude nenhuma. As coordenadas corretas só existem no texto WKT do campo `pin` (`POINT(lon lat)`, às vezes com espaço, às vezes sem). `stg_projeto_pin` (dbt) ignora as colunas dedicadas e faz o parse do WKT via regex — usado pelo mapa do front-end. Um resíduo de 29 pins (0,02%) ainda cai fora de um bounding-box plausível do Brasil mesmo depois do parse; volume desprezível, não tratado.
 - **`plano_interno` do empenho** excede o tamanho inicialmente estimado (`VARCHAR(50)` → `VARCHAR(100)`).
 - **Capital congelado**: `valor_acumulado_contrato` frequentemente supera o valor original do contrato (aditivos elevam o executado acima do previsto). Sem piso em zero por lançamento, a sobre-execução em alguns contratos compensaria artificialmente o capital represado em outros, chegando a inverter o sinal do KPI.
 - **Período do mapa geográfico**: apenas ~13% dos empenhos têm `data_emissao` preenchida na API. O mart de distribuição geográfica usa `ano_cadastro` do projeto (100% de cobertura) em vez da data do lançamento financeiro.
@@ -222,5 +265,15 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 | 7 | Infraestrutura Docker + Makefile | ✅ |
 | 8 | Dashboards Metabase (storytelling analítico) | ✅ |
 | 9 | README.md de apresentação | ✅ |
+| 10 | Airflow — API REST + CORS | ✅ |
+| 11 | Modelagem Gold de geolocalização | ✅ |
+| 12 | Seed de dados pré-ingeridos | ✅ |
+| 13 | Serviço PostgREST | ✅ |
+| 14 | Metabase — Public Sharing | ✅ |
+| 15 | Front-end — Mapa interativo | ✅ |
+| 16 | Front-end — Painel de Monitoramento | ✅ |
+| 17 | Front-end — Botão de atualização de dados | ✅ |
+| 18 | Docker Compose — integração final | ✅ |
+| 19 | README.md — Etapa 02 | ✅ |
 
 Acompanhamento detalhado das tarefas: board Kanban no Notion.

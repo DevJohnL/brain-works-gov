@@ -18,7 +18,8 @@
     </nav>
     <div style="display:flex; align-items:center; gap:10px;">
       <span class="update-status" id="map-status">Carregando obras…</span>
-      <button type="button" class="update-button" id="update-data-btn" disabled title="Disparo da ingestão via Airflow — tarefa 17">Atualizar dados</button>
+      <span class="update-status" id="pipeline-status"></span>
+      <button type="button" class="update-button" id="update-data-btn" disabled>Atualizar dados</button>
     </div>
   </header>
 
@@ -41,5 +42,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/pipeline.js"></script>
 </body>
 </html>

@@ -23,6 +23,11 @@ x-airflow-common: &airflow-common
     OBRASGOV_PAGE_SIZE: ${OBRASGOV_PAGE_SIZE}
     OBRASGOV_MAX_REQUESTS_PER_MINUTE: ${OBRASGOV_MAX_REQUESTS_PER_MINUTE}
     OBRASGOV_REQUEST_TIMEOUT: ${OBRASGOV_REQUEST_TIMEOUT}
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.session,airflow.api.auth.backend.basic_auth
+    AIRFLOW__API__ACCESS_CONTROL_ALLOW_ORIGINS: http://localhost:8081
+    AIRFLOW__API__ACCESS_CONTROL_ALLOW_HEADERS: content-type,authorization
+    AIRFLOW__API__ACCESS_CONTROL_ALLOW_METHODS: GET,POST,OPTIONS
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
   volumes: &airflow-common-volumes
     - .:/opt/airflow/repo
     - airflow_logs:/opt/airflow/logs
@@ -125,6 +130,13 @@ services:
           --lastname "brain-works-gov" \
           --role Admin \
           --email "${AIRFLOW_ADMIN_EMAIL}" || true
+        airflow users create \
+          --username "${AIRFLOW_API_USER}" \
+          --password "${AIRFLOW_API_PASSWORD}" \
+          --firstname "Front-end" \
+          --lastname "brain-works-gov" \
+          --role Op \
+          --email "${AIRFLOW_API_EMAIL}" || true
 
   airflow-webserver:
     <<: *airflow-common
@@ -181,6 +193,50 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+    networks:
+      - brain_works_gov
+
+  metabase-provision:
+    image: python:3.11-slim
+    container_name: obrasgov-metabase-provision
+    working_dir: /app
+    entrypoint: ["python", "metabase/provision_dashboards.py"]
+    environment:
+      METABASE_URL: http://metabase:3000
+      METABASE_PUBLIC_URL: http://localhost:3000
+      METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL}
+      METABASE_ADMIN_PASSWORD: ${METABASE_ADMIN_PASSWORD}
+      METABASE_ADMIN_FIRST_NAME: ${METABASE_ADMIN_FIRST_NAME}
+      METABASE_ADMIN_LAST_NAME: ${METABASE_ADMIN_LAST_NAME}
+      POSTGRES_HOST_FOR_METABASE: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./metabase:/app/metabase:ro
+      - ./web:/app/web
+    depends_on:
+      metabase:
+        condition: service_healthy
+      db-seed:
+        condition: service_completed_successfully
+    networks:
+      - brain_works_gov
+    restart: "no"
+
+  web:
+    image: nginx:alpine
+    container_name: obrasgov-web
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    ports:
+      - "8081:80"
+    depends_on:
+      postgrest:
+        condition: service_started
+      metabase-provision:
+        condition: service_completed_successfully
     networks:
       - brain_works_gov
 

@@ -8,6 +8,7 @@ import urllib.request
 WEB_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "web", "config.js")
 
 METABASE_URL = os.environ.get("METABASE_URL", "http://localhost:3000")
+METABASE_PUBLIC_URL = os.environ.get("METABASE_PUBLIC_URL", METABASE_URL)
 METABASE_ADMIN_EMAIL = os.environ.get("METABASE_ADMIN_EMAIL", "admin@brainworksgov.local")
 METABASE_ADMIN_PASSWORD = os.environ.get("METABASE_ADMIN_PASSWORD", "BrainWorksGov#2026")
 METABASE_ADMIN_FIRST_NAME = os.environ.get("METABASE_ADMIN_FIRST_NAME", "Admin")
@@ -259,7 +260,7 @@ def ensure_public_dashboard_url(session, dash_id):
         if status != 200:
             raise SystemExit(f"Falha ao gerar o link publico do dashboard: {status} {body}")
         public_uuid = body["uuid"]
-    return f"{METABASE_URL}/public/dashboard/{public_uuid}"
+    return f"{METABASE_PUBLIC_URL}/public/dashboard/{public_uuid}"
 
 
 def ensure_public_card_urls(session, card_ids):
@@ -272,7 +273,7 @@ def ensure_public_card_urls(session, card_ids):
             if status != 200:
                 raise SystemExit(f"Falha ao gerar o link publico do card '{key}': {status} {body}")
             public_uuid = body["uuid"]
-        urls[key] = f"{METABASE_URL}/public/question/{public_uuid}"
+        urls[key] = f"{METABASE_PUBLIC_URL}/public/question/{public_uuid}"
     return urls
 
 
@@ -296,7 +297,7 @@ def main():
     public_url = ensure_public_dashboard_url(session, dash_id)
     card_urls = ensure_public_card_urls(session, card_ids)
     write_web_config(public_url, card_urls)
-    print(f"Dashboard provisionado: {METABASE_URL}/dashboard/{dash_id}")
+    print(f"Dashboard provisionado: {METABASE_PUBLIC_URL}/dashboard/{dash_id}")
     print(f"Link publico (usado pelo front-end): {public_url}")
     print(f"Links publicos dos cards: {card_urls}")
 
