@@ -18,6 +18,11 @@ models:
         tests:
           - unique
           - not_null
+      - name: uf
+        description: Sigla da unidade federativa.
+        tests:
+          - not_null
+          - unique
 
   - name: dim_orgao
     description: >
@@ -30,6 +35,11 @@ models:
         tests:
           - unique
           - not_null
+      - name: nome
+        description: Nome higienizado da organização.
+        tests:
+          - not_null
+          - unique
 
   - name: dim_projeto
     description: Dimensão de projeto de investimento, enriquecida com o eixo/tipo/subtipo primário.
@@ -43,6 +53,18 @@ models:
         description: Chave de negócio do projeto na API do Obrasgov.br.
         tests:
           - not_null
+          - unique
+      - name: situacao
+        description: Situação atual do projeto de investimento.
+        tests:
+          - accepted_values:
+              values:
+                - 'Cadastrada'
+                - 'Em execução'
+                - 'Paralisada'
+                - 'Concluída'
+                - 'Cancelada'
+                - 'Inacabada'
 
   - name: fct_execucao_fisica
     description: >
@@ -56,6 +78,24 @@ models:
         tests:
           - unique
           - not_null
+      - name: sk_projeto
+        description: Chave substituta do projeto associado à medição.
+        tests:
+          - relationships:
+              to: ref('dim_projeto')
+              field: sk_projeto
+      - name: sk_localidade
+        description: Chave substituta da localidade (UF) do projeto associado.
+        tests:
+          - relationships:
+              to: ref('dim_localidade')
+              field: sk_localidade
+      - name: sk_tempo
+        description: Chave substituta de tempo (YYYYMMDD) da atualização/cadastro da medição.
+        tests:
+          - relationships:
+              to: ref('dim_tempo')
+              field: sk_tempo
 
   - name: fct_execucao_financeira
     description: >
@@ -68,3 +108,34 @@ models:
         tests:
           - unique
           - not_null
+      - name: tipo_movimento
+        description: Discrimina o tipo de lançamento financeiro.
+        tests:
+          - accepted_values:
+              values:
+                - 'EMPENHO'
+                - 'CONTRATO'
+      - name: sk_projeto
+        description: Chave substituta do projeto associado ao lançamento financeiro.
+        tests:
+          - relationships:
+              to: ref('dim_projeto')
+              field: sk_projeto
+      - name: sk_orgao
+        description: Chave substituta da organização contraparte (credor/fornecedor) do lançamento.
+        tests:
+          - relationships:
+              to: ref('dim_orgao')
+              field: sk_orgao
+      - name: sk_localidade
+        description: Chave substituta da localidade (UF) do projeto associado.
+        tests:
+          - relationships:
+              to: ref('dim_localidade')
+              field: sk_localidade
+      - name: sk_tempo
+        description: Chave substituta de tempo (YYYYMMDD) do lançamento financeiro.
+        tests:
+          - relationships:
+              to: ref('dim_tempo')
+              field: sk_tempo

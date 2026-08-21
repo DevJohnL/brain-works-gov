@@ -172,8 +172,10 @@ INSERT INTO silver.projeto_pin (id_projeto_investimento, pin, latitude, longitud
 SELECT
     lp.raw_payload ->> 'id_projeto_investimento',
     silver.clean_text(elem ->> 'pin'),
-    NULLIF(elem ->> 'latitude', '')::NUMERIC(10, 6),
-    NULLIF(elem ->> 'longitude', '')::NUMERIC(10, 6)
+    CASE WHEN ABS(silver.safe_numeric(elem ->> 'latitude')) <= 90
+        THEN silver.safe_numeric(elem ->> 'latitude')::NUMERIC(10, 6) END,
+    CASE WHEN ABS(silver.safe_numeric(elem ->> 'longitude')) <= 180
+        THEN silver.safe_numeric(elem ->> 'longitude')::NUMERIC(10, 6) END
 FROM latest_projeto lp
 CROSS JOIN LATERAL jsonb_array_elements(COALESCE(lp.raw_payload -> 'pins', '[]'::jsonb)) AS elem;
 

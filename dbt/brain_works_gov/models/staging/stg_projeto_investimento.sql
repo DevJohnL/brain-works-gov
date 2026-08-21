@@ -15,6 +15,7 @@ select
     dt_inicial_prevista,
     dt_final_prevista,
     dt_cadastro,
+    ano_cadastro,
     dt_inicial_efetiva,
     dt_final_efetiva,
     sistema_resp,

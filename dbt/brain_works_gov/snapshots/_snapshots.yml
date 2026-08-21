@@ -1,0 +1,18 @@
+version: 2
+
+snapshots:
+  - name: snap_projeto_situacao
+    description: >
+      Histórico de mudanças de situação do projeto de investimento (SCD Type 2,
+      strategy=check em `situacao`). Cada transição de status vira uma nova
+      linha com dbt_valid_from/dbt_valid_to, preservando o histórico completo
+      mesmo com a carga full-refresh da Silver.
+    columns:
+      - name: id_projeto_investimento
+        description: Chave de negócio do projeto.
+        tests:
+          - not_null
+      - name: dbt_scd_id
+        tests:
+          - unique
+          - not_null

@@ -10,6 +10,16 @@ RETURNS TEXT AS $$
     SELECT NULLIF(REGEXP_REPLACE(input, '\D', '', 'g'), '');
 $$ LANGUAGE sql IMMUTABLE;
 
+CREATE OR REPLACE FUNCTION silver.safe_numeric(input TEXT)
+RETURNS NUMERIC AS $$
+    SELECT CASE
+        WHEN input IS NULL THEN NULL
+        WHEN regexp_replace(input, '[^0-9.\-]', '', 'g') ~ '^-?[0-9]+(\.[0-9]+)?$'
+            THEN regexp_replace(input, '[^0-9.\-]', '', 'g')::NUMERIC
+        ELSE NULL
+    END;
+$$ LANGUAGE sql IMMUTABLE;
+
 
 CREATE TABLE IF NOT EXISTS silver.projeto_investimento (
     id_projeto_investimento VARCHAR(30) PRIMARY KEY,
@@ -167,7 +177,7 @@ CREATE TABLE IF NOT EXISTS silver.empenho (
     nr_empenho VARCHAR(20),
     programa_trabalho VARCHAR(50),
     programa_trabalho_resumido VARCHAR(255),
-    plano_interno VARCHAR(50),
+    plano_interno VARCHAR(100),
     fonte VARCHAR(20),
     natureza_despesa INTEGER,
     valor_empenho NUMERIC(18, 2),

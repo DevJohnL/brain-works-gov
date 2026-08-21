@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: mart_risco_execucao
+    description: >
+      Eixo 1 do storytelling (Metabase): um ponto por projeto, com
+      percentual_execucao_fisica x percentual_execucao_financeira, para
+      identificar risco de gestão (ex.: dinheiro gasto sem obra andando).
+    columns:
+      - name: sk_projeto
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_pareto_motivos_paralisacao
+    description: >
+      Eixo 2 do storytelling: contagem de projetos paralisados por motivo
+      (grão de projeto, usando o motivo mais recente registrado), com
+      percentual individual e cumulativo para o gráfico de Pareto.
+    columns:
+      - name: motivo_paralisacao
+        tests:
+          - not_null
+          - unique
+
+  - name: mart_capital_congelado
+    description: >
+      KPI companheiro do eixo 2: valor comprometido (empenhado/contratado) e
+      ainda não executado em projetos hoje paralisados.
+
+  - name: mart_distribuicao_geografica
+    description: >
+      Eixo 3 do storytelling: investimento previsto/executado e contagem de
+      projetos por UF e ano, para o mapa coroplético com filtro de período.
+    columns:
+      - name: uf
+        tests:
+          - not_null

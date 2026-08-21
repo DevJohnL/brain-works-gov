@@ -21,6 +21,7 @@ select
     projeto.dt_inicial_prevista,
     projeto.dt_final_prevista,
     projeto.dt_cadastro,
+    projeto.ano_cadastro,
     projeto.dt_inicial_efetiva,
     projeto.dt_final_efetiva,
     projeto.sistema_resp,
