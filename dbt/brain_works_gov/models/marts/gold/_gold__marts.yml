@@ -36,3 +36,59 @@ models:
       - name: uf
         tests:
           - not_null
+
+  - name: mart_mapa_obras
+    description: >
+      Grão de ponto geográfico (pin) de obra — uma obra pode ter mais de um
+      pin. Enriquecido com dados do projeto e resumo financeiro/físico, para
+      alimentar o mapa interativo do front-end da Etapa 02 (via PostgREST).
+    columns:
+      - name: sk_pin
+        description: Chave substituta gerada a partir do projeto e das coordenadas do pin.
+        tests:
+          - unique
+          - not_null
+      - name: sk_projeto
+        description: Chave substituta do projeto associado ao pin.
+        tests:
+          - relationships:
+              to: ref('dim_projeto')
+              field: sk_projeto
+      - name: situacao
+        description: Situação atual do projeto de investimento.
+        tests:
+          - accepted_values:
+              values:
+                - 'Cadastrada'
+                - 'Em execução'
+                - 'Paralisada'
+                - 'Concluída'
+                - 'Cancelada'
+                - 'Inacabada'
+      - name: latitude
+        tests:
+          - not_null
+      - name: longitude
+        tests:
+          - not_null
+
+  - name: mart_mapa_obras_resumo
+    description: >
+      Grão de projeto (um pin representativo por obra) — usado na carga
+      inicial do mapa do front-end para evitar buscar todos os pontos de
+      mart_mapa_obras (grão de pin).
+    columns:
+      - name: sk_projeto
+        tests:
+          - unique
+          - not_null
+      - name: situacao
+        tests:
+          - accepted_values:
+              values:
+                - 'Cadastrada'
+                - 'Em execução'
+                - 'Paralisada'
+                - 'Concluída'
+                - 'Cancelada'
+                - 'Inacabada'

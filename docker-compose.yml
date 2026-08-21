@@ -54,6 +54,62 @@ services:
     networks:
       - brain_works_gov
 
+  db-seed:
+    image: postgres:16-alpine
+    container_name: obrasgov-db-seed
+    entrypoint: /bin/sh
+    command: ["/scripts/seed-restore.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./seed:/seed:ro
+      - ./docker/postgres/seed-restore.sh:/scripts/seed-restore.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - brain_works_gov
+    restart: "no"
+
+  postgrest-setup:
+    image: postgres:16-alpine
+    container_name: obrasgov-postgrest-setup
+    entrypoint: /bin/sh
+    command: ["/scripts/postgrest-setup.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./docker/postgres/postgrest-setup.sh:/scripts/postgrest-setup.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-seed:
+        condition: service_completed_successfully
+    networks:
+      - brain_works_gov
+    restart: "no"
+
+  postgrest:
+    image: postgrest/postgrest:v12.2.3
+    container_name: obrasgov-postgrest
+    environment:
+      PGRST_DB_URI: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      PGRST_DB_SCHEMA: gold
+      PGRST_DB_ANON_ROLE: web_anon
+    ports:
+      - "3001:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgrest-setup:
+        condition: service_completed_successfully
+    networks:
+      - brain_works_gov
+
   airflow-init:
     <<: *airflow-common
     container_name: obrasgov-airflow-init

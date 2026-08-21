@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brain Works Gov — Mapa de Obras</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><span class="dot"></span> Brain Works Gov — Obrasgov.br</div>
+    <nav>
+      <a href="index.html" class="active">Mapa de Obras</a>
+      <a href="monitoramento.html">Painel de Monitoramento</a>
+    </nav>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span class="update-status" id="map-status">Carregando obras…</span>
+      <button type="button" class="update-button" id="update-data-btn" disabled title="Disparo da ingestão via Airflow — tarefa 17">Atualizar dados</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <div id="map"></div>
+    <div class="map-legend" id="map-legend"></div>
+  </main>
+
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Fechar">&times;</button>
+      <h2 id="modal-title"></h2>
+      <span class="modal-status" id="modal-status"></span>
+      <dl id="modal-fields"></dl>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="js/app-config.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="js/map.js"></script>
+</body>
+</html>

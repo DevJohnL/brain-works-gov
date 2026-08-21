@@ -1,0 +1,383 @@
+:root {
+  --surface: #fcfcfb;
+  --surface-plane: #f9f9f7;
+  --ink-primary: #0b0b0b;
+  --ink-secondary: #52514e;
+  --ink-muted: #898781;
+  --hairline: #e1e0d9;
+  --border: rgba(11, 11, 11, 0.1);
+  --brand: #2a78d6;
+
+  --status-cadastrada: #898781;
+  --status-em-execucao: #2a78d6;
+  --status-concluida: #0ca30c;
+  --status-paralisada: #fab219;
+  --status-inacabada: #ec835a;
+  --status-cancelada: #d03b3b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink-primary);
+  background: var(--surface-plane);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+  position: relative;
+  z-index: 1000;
+}
+
+.app-header .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.app-header .brand .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand);
+  flex: none;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 4px;
+}
+
+.app-header nav a {
+  padding: 6px 12px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app-header nav a:hover {
+  background: var(--surface-plane);
+}
+
+.app-header nav a.active {
+  color: var(--ink-primary);
+  background: #eef3fb;
+}
+
+.app-main {
+  height: calc(100vh - 53px);
+  position: relative;
+}
+
+#map {
+  width: 100%;
+  height: 100%;
+  background: var(--surface-plane);
+}
+
+/* Botão de atualização de dados (wired na tarefa 17) */
+.update-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.update-button:hover {
+  background: var(--surface-plane);
+}
+
+.update-button[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.update-status {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* Legenda do mapa */
+.map-legend {
+  position: absolute;
+  bottom: 20px;
+  left: 12px;
+  z-index: 500;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  max-width: 220px;
+}
+
+.map-legend h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.map-legend label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.map-legend .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* Pins */
+.bwg-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* Popup / modal de detalhes */
+.bwg-popup h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.bwg-popup p {
+  margin: 2px 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.bwg-popup button {
+  margin-top: 6px;
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 11, 11, 0.45);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modal-overlay.open {
+  display: flex;
+}
+
+.modal-card {
+  background: var(--surface);
+  border-radius: 12px;
+  max-width: 480px;
+  width: calc(100% - 32px);
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  padding: 20px 22px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.modal-card h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.modal-card .modal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.modal-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.modal-card dt {
+  color: var(--ink-muted);
+}
+
+.modal-card dd {
+  margin: 0;
+  color: var(--ink-primary);
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+  color: var(--ink-muted);
+}
+
+.modal-card {
+  position: relative;
+}
+
+/* Painel de Planejamento e Monitoramento */
+.panel-main {
+  height: calc(100vh - 53px);
+  overflow-y: auto;
+  padding: 20px 24px 40px;
+}
+
+.panel-intro {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto 18px;
+}
+
+.panel-intro h1 {
+  font-size: 18px;
+  margin: 0 0 2px;
+}
+
+.panel-intro p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.panel-intro a {
+  font-size: 13px;
+  color: var(--brand);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.panel-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-card header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.panel-card header h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.panel-card header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.panel-card iframe {
+  border: none;
+  width: 100%;
+  flex: 1;
+  min-height: 320px;
+  background: var(--surface);
+}
+
+.panel-card.span-12 {
+  grid-column: span 12;
+}
+
+.panel-card.span-8 {
+  grid-column: span 8;
+}
+
+.panel-card.span-6 {
+  grid-column: span 6;
+}
+
+.panel-card.span-4 {
+  grid-column: span 4;
+}
+
+.panel-card.kpi iframe {
+  min-height: 160px;
+}
+
+.panel-empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .panel-card.span-4,
+  .panel-card.span-8,
+  .panel-card.span-12 {
+    grid-column: span 12;
+  }
+}

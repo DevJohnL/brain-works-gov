@@ -5,6 +5,8 @@ import time
 import urllib.error
 import urllib.request
 
+WEB_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "web", "config.js")
+
 METABASE_URL = os.environ.get("METABASE_URL", "http://localhost:3000")
 METABASE_ADMIN_EMAIL = os.environ.get("METABASE_ADMIN_EMAIL", "admin@brainworksgov.local")
 METABASE_ADMIN_PASSWORD = os.environ.get("METABASE_ADMIN_PASSWORD", "BrainWorksGov#2026")
@@ -239,13 +241,64 @@ def ensure_dashboard(session, card_ids):
     return dash_id
 
 
+def ensure_public_sharing(session):
+    status, body = _request(
+        "PUT", "/api/setting/enable-public-sharing", session=session, payload={"value": True}
+    )
+    if status not in (200, 204):
+        raise SystemExit(f"Falha ao habilitar Public Sharing: {status} {body}")
+
+
+def ensure_public_dashboard_url(session, dash_id):
+    _, dash = _request("GET", f"/api/dashboard/{dash_id}", session=session)
+    public_uuid = dash.get("public_uuid")
+    if not public_uuid:
+        status, body = _request(
+            "POST", f"/api/dashboard/{dash_id}/public_link", session=session
+        )
+        if status != 200:
+            raise SystemExit(f"Falha ao gerar o link publico do dashboard: {status} {body}")
+        public_uuid = body["uuid"]
+    return f"{METABASE_URL}/public/dashboard/{public_uuid}"
+
+
+def ensure_public_card_urls(session, card_ids):
+    urls = {}
+    for key, card_id in card_ids.items():
+        _, card = _request("GET", f"/api/card/{card_id}", session=session)
+        public_uuid = card.get("public_uuid")
+        if not public_uuid:
+            status, body = _request("POST", f"/api/card/{card_id}/public_link", session=session)
+            if status != 200:
+                raise SystemExit(f"Falha ao gerar o link publico do card '{key}': {status} {body}")
+            public_uuid = body["uuid"]
+        urls[key] = f"{METABASE_URL}/public/question/{public_uuid}"
+    return urls
+
+
+def write_web_config(metabase_dashboard_url, metabase_card_urls):
+    os.makedirs(os.path.dirname(WEB_CONFIG_PATH), exist_ok=True)
+    config = {
+        "metabaseDashboardUrl": metabase_dashboard_url,
+        "metabaseCardUrls": metabase_card_urls,
+    }
+    with open(WEB_CONFIG_PATH, "w", encoding="utf-8") as f:
+        f.write("window.BWG_CONFIG = " + json.dumps(config, ensure_ascii=False, indent=2) + ";\n")
+
+
 def main():
     session = ensure_session()
     db_id = ensure_database(session)
     ensure_brazil_geojson(session)
     card_ids = ensure_cards(session, db_id)
     dash_id = ensure_dashboard(session, card_ids)
+    ensure_public_sharing(session)
+    public_url = ensure_public_dashboard_url(session, dash_id)
+    card_urls = ensure_public_card_urls(session, card_ids)
+    write_web_config(public_url, card_urls)
     print(f"Dashboard provisionado: {METABASE_URL}/dashboard/{dash_id}")
+    print(f"Link publico (usado pelo front-end): {public_url}")
+    print(f"Links publicos dos cards: {card_urls}")
 
 
 if __name__ == "__main__":

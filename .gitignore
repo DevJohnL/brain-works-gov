@@ -1,9 +1,7 @@
-# Documentação de arquitetura/design (referência local, não publicada no GitHub)
 arquitetura-dados-storytelling-analitico.MD
 Spec-Driven-Design.md
 image.png
 
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -11,22 +9,20 @@ __pycache__/
 venv/
 env/
 
-# dbt
 target/
 dbt_packages/
 logs/
 .user.yml
 
-# Airflow
 airflow/logs/
 airflow/plugins/__pycache__/
 
-# Docker / segredos
 .env
 *.env.local
 *.env.*.local
 
-# Sistema operacional / IDE
+web/config.js
+
 .DS_Store
 Thumbs.db
 .vscode/
