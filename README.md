@@ -26,7 +26,7 @@ A partir da Etapa 03, o sistema opera só com obras das 9 UFs do Nordeste (`AL, 
 |---|---|---|---|
 | Projetos | 130.101 | 45.678 | -64,9% |
 | Lançamentos financeiros | 96.725 | 32.658 | -66,2% |
-| Pins no mapa | 193.966 | 77.303 | -60,1% |
+| Pins no mapa (após filtro geográfico da Etapa 04) | 193.966 | 77.146 | -60,2% |
 | Seed pré-ingerido | ~80 MB | ~30 MB | -61% |
 
 Como não há FK entre as tabelas Silver (cada uma lê direto do bronze correspondente), o filtro é replicado nos 4 pontos de entrada (`projeto_investimento`, `execucao_fisica`, `empenho`, `contrato`) — ver `sql/silver/002_transform_load.sql`. A partir daí, staging/marts do dbt herdam o filtro automaticamente, sem precisar de mudança model a model.
@@ -37,15 +37,19 @@ Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveit
 
 **Mapa de obras** (`web/index.html`) — Leaflet + clusterização, um pin por obra do Nordeste (~45 mil), colorido por situação (com glifo próprio em cada cor, já que 6 categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
 
-**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — estruturado como o GovHub, respondendo perguntas equivalentes com os dados que temos:
+**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — estruturado como o GovHub, com cada seção abrindo com a **pergunta que o(s) gráfico(s) respondem** (igual ao "Qual o Orçamento do IPEA?" do GovHub), antes do(s) card(s):
 
-- **KPIs de visão geral** (nativos, direto do PostgREST — sem iframe): obras no Nordeste, investimento previsto/executado, execução física média, obras paralisadas.
-- **Distribuição de investimento por eixo** (donut) — equivalente ao "orçamento por ação" do GovHub.
-- **Execução financeira mensal** (linha, planejado x executado) — equivalente ao "Histórico Orçamentário" do GovHub.
-- **Risco de gestão**, **Pareto de paralisações + capital congelado**, **distribuição geográfica por UF** — os 3 eixos já existentes, embutidos via *public sharing* do Metabase.
-- **Vigência e Progresso** — tabela com barra de progresso real (início → fim previsto, % de execução física), componente próprio em HTML/JS lendo `mart_obras_vigencia` via PostgREST, já que o Metabase não tem um gráfico nativo pra isso. Inspirada na tabela de contratos do GovHub.
+- *"Quanto o Nordeste está investindo em obras públicas?"* — KPIs de visão geral (nativos, direto do PostgREST — sem iframe): obras no Nordeste, investimento previsto/executado, execução física média, obras paralisadas.
+- *"Em que tipo de obra esse investimento está concentrado?"* — donut de distribuição por eixo.
+- *"Existe dinheiro gasto sem a obra correspondente andando?"* — scatter de risco de gestão.
+- *"Quais motivos mais paralisam obras — e quanto isso custa?"* — Pareto de paralisações + capital congelado.
+- *"Como a execução financeira evolui mês a mês?"* — linha planejado x executado.
+- *"Como o investimento se distribui entre os estados do Nordeste?"* — mapa coroplético por UF.
+- *"Quais obras estão mais atrasadas em relação ao prazo previsto?"* — tabela de **Vigência e Progresso** com barra de progresso real, componente próprio em HTML/JS lendo `mart_obras_vigencia` via PostgREST (Metabase não tem um gráfico nativo pra isso).
 
 **Botão "Atualizar dados"** — dispara a DAG `obrasgov_pipeline` direto do browser via API REST do Airflow (CORS + usuário dedicado `web_trigger`, role `Op`) e acompanha o status por polling. O mapa e o painel continuam mostrando os dados já carregados enquanto a ingestão roda em segundo plano — sem travar a demonstração.
+
+**Aviso de inconsistência da fonte** — quando `valor_previsto` de uma obra vem 0/nulo mesmo depois da correção da Etapa 04 (7 casos reais, ver achados abaixo), o mapa e a tabela de Vigência mostram "⚠ valor previsto não informado pela fonte" em vez de um "R$ 0,00" silencioso.
 
 | Serviço | URL |
 |---|---|
@@ -181,13 +185,15 @@ Duas tabelas fato, **deliberadamente separadas** — vistoria/medição (`fct_ex
 
 Sobre essas seis tabelas, oito **marts de apresentação** alimentam diretamente o Metabase: os quatro originais (`mart_risco_execucao`, `mart_pareto_motivos_paralisacao`, `mart_capital_congelado`, `mart_distribuicao_geografica`) e mais quatro da Etapa 03 — `mart_visao_geral_nordeste` (KPIs agregados), `mart_distribuicao_por_eixo` (investimento por categoria), `mart_execucao_financeira_mensal` (série temporal) e `mart_obras_vigencia` (vigência/progresso, consumido pelo front-end via PostgREST, não pelo Metabase). Mais dois marts de grão geográfico (`mart_mapa_obras`, um pin por ponto de obra; `mart_mapa_obras_resumo`, um pin representativo por projeto) alimentam o mapa via PostgREST — as coordenadas vêm do WKT em `pin` (`silver.projeto_pin`), não das colunas dedicadas `latitude`/`longitude` (ver achado de qualidade abaixo).
 
+`valor_previsto` em todos esses marts vem de `int_investimento_previsto_projeto` (Etapa 04) — agregação de `silver.projeto_investimento_previsto`, o valor que a própria API declara em `investimentos_previstos`. Antes disso, `valor_previsto` era calculado somando só `EMPENHO`+`CONTRATO`, o que zerava qualquer obra sem lançamento financeiro ainda (ver achado de qualidade abaixo). `valor_executado` continua vindo de empenho pago/contrato acumulado, única fonte real de execução.
+
 **Qualidade (dbt)**: 52 testes automatizados — `unique`/`not_null` em todas as PKs e surrogate keys, `relationships` entre as fatos e suas dimensões, `accepted_values` no campo `situacao` (`Cadastrada`, `Em execução`, `Paralisada`, `Concluída`, `Cancelada`, `Inacabada` — os únicos valores observados numa amostragem de 5 mil projetos reais). Histórico de mudanças de status via `dbt snapshot` (SCD Type 2) em `snap_projeto_situacao`.
 
 ## Dashboards de storytelling analítico
 
 Provisionados via API (`metabase/provision_dashboards.py`, idempotente — `make metabase-provision`), com dados reais de produção (escopo Nordeste):
 
-1. **Visão geral** — KPIs de obras/investimento/execução (renderizados nativamente no front-end, não em iframe) e donut de distribuição por eixo de investimento (Econômico 54%, Não informado 21%, Social 18%, Administrativo 6%, Militar <1%).
+1. **Visão geral** — KPIs de obras/investimento/execução (renderizados nativamente no front-end, não em iframe) e donut de distribuição por eixo de investimento (Social 46%, Econômico 38%, Administrativo 8%, Não informado 7%, Militar <1%).
 2. **Execução financeira mensal** — linha planejado x executado por mês, nos lançamentos com data conhecida.
 3. **Risco de gestão** — dispersão execução financeira × física por projeto. Isola o quadrante de risco: dinheiro empenhado/contratado sem obra física correspondente andando.
 4. **Pareto de paralisações + capital congelado** — motivos de paralisação ranqueados e o KPI de capital comprometido e não executado represado nesses projetos: **R$ 73,9 milhões em 353 obras** (escopo Nordeste).
@@ -276,6 +282,9 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 - **`valor_acumulado_contrato` com outliers extremos**: um contrato chegou a acumular R$ 171 bilhões contra R$ 1,17 bilhão de valor global (aditivo mal registrado na origem). Sem piso por lançamento, `mart_visao_geral_nordeste.valor_total_executado` saía 13x maior que o previsto (R$ 1,3 trilhão) — corrigido com `LEAST(executado, valor_principal)` por lançamento, mesmo padrão já usado em `mart_capital_congelado`.
 - **Datas-sentinela em `dt_final_prevista`**: 6 de 26.433 obras tinham datas fora de qualquer intervalo plausível (`1900-01-01`, e um caso em `2115`), inflando `dias_de_atraso_projetado` para até 46 mil dias — apareceriam como as primeiras linhas ao ordenar a tabela de Vigência e Progresso por "maior atraso". `mart_obras_vigencia` filtra para o intervalo `[2000-01-01, 2035-01-01]`.
 - **Dependências do Airflow x dbt**: o *constraints file* oficial do Airflow é obrigatório ao instalar dbt-core/Cosmos por cima da imagem base — sem ele, o resolver do pip trava em *ResolutionTooDeep*. Isso também fixa a versão real do dbt-core (1.8.x) mais atrás da mais recente, o que exigiu compatibilizar a sintaxe dos testes genéricos no `schema.yml`.
+- **Tabela `silver.projeto_investimento_previsto` órfã (Etapa 04)**: essa tabela é carregada pelo SQL da Silver desde a Etapa 01 (a partir de `investimentos_previstos` da API, R$ 424,4 bi reais em 45.678 projetos no Nordeste) mas nunca foi lida por nenhum model dbt — não estava nem declarada em `_sources.yml`. Os marts calculavam `valor_previsto` só a partir de empenho+contrato, o que deixava **68,9% das obras (18.206 de 26.422) com previsto = 0** sempre que ainda não tinham nenhum lançamento financeiro. Corrigido habilitando a tabela (`stg_projeto_investimento_previsto` + `int_investimento_previsto_projeto`) como fonte de `valor_previsto` em todos os marts afetados — zeros caíram para **7** (0,03%), todos com uma linha na fonte cujo valor é literalmente 0 (aviso de inconsistência mostrado na UI para esses casos).
+- **Pins fora do Brasil no mapa (Europa/África)**: confirmado lendo o WKT bruto (`POINT(2.1160126 41.3991925)` = Barcelona) que a própria API do Obrasgov.br manda essas coordenadas erradas — não é bug de parse do pipeline. Corrigido com um bounding-box de plausibilidade geográfica do Nordeste em `mart_mapa_obras.sql`, aplicado *antes* do `distinct on` que escolhe o pin representativo de cada projeto em `mart_mapa_obras_resumo` (sem isso, um projeto com pins majoritariamente errados podia ter o único pin válido descartado pelo dedup arbitrário).
+- **Achado de performance — view recalculando regex a cada predicado**: `stg_projeto_pin` era uma *view* que fazia o parse do WKT via `regexp_match()`; como o Postgres não faz eliminação de subexpressão entre predicados quando a view é *inlined*, cada referência a `latitude`/`longitude` no `WHERE` de `mart_mapa_obras` recalculava o regex do zero. Ao adicionar mais 4 predicados de bounding-box (achado anterior), o rebuild que levava ~70s passou a levar 10-17+ minutos. Corrigido materializando `stg_projeto_pin` como **tabela física** em vez de view — o parse roda uma única vez. Resultado: rebuild de `mart_mapa_obras`+`mart_mapa_obras_resumo` caiu de 17+ minutos para **2,4 segundos**.
 
 ## Status do projeto
 
@@ -310,5 +319,12 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 | 27 | Front-end — Painel de Monitoramento expandido | ✅ |
 | 28 | Seed + PostgREST — atualização Nordeste-only | ✅ |
 | 29 | README.md — Etapa 03 | ✅ |
+| 30 | Habilitar `projeto_investimento_previsto` no dbt | ✅ |
+| 31 | Corrigir `valor_previsto` nos marts afetados | ✅ |
+| 32 | Filtro de plausibilidade geográfica no mapa | ✅ |
+| 33 | UI — aviso de inconsistência da fonte | ✅ |
+| 34 | Painel de monitoramento — títulos-pergunta por seção | ✅ |
+| 35 | Seed + validação end-to-end | ✅ |
+| 36 | README.md — Etapa 04 | ✅ |
 
 Acompanhamento detalhado das tarefas: board Kanban no Notion.

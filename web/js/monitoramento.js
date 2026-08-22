@@ -1,75 +1,116 @@
 (function () {
   var CONFIG = window.BWG_CONFIG;
 
-  var SECTIONS = [
+  var GROUPS = [
     {
-      key: "risco",
-      title: "Risco de Gestão: Execução Financeira x Física",
-      description: "Um ponto por projeto — dinheiro gasto sem obra andando é risco.",
-      span: 8,
+      question: "Em que tipo de obra esse investimento está concentrado?",
+      cards: [
+        {
+          key: "eixo",
+          title: "Distribuição de Investimento por Eixo",
+          description: "Econômico, Social, Administrativo ou Militar.",
+          span: 12,
+        },
+      ],
     },
     {
-      key: "capital",
-      title: "Capital Congelado em Obras Paralisadas",
-      description: "Valor comprometido e não executado em projetos hoje parados.",
-      span: 4,
-      kpi: true,
+      question: "Existe dinheiro gasto sem a obra correspondente andando?",
+      cards: [
+        {
+          key: "risco",
+          title: "Risco de Gestão: Execução Financeira x Física",
+          description: "Um ponto por projeto — dinheiro gasto sem obra andando é risco.",
+          span: 12,
+        },
+      ],
     },
     {
-      key: "eixo",
-      title: "Distribuição de Investimento por Eixo",
-      description: "Em que tipo de intervenção o investimento previsto está concentrado.",
-      span: 6,
+      question: "Quais motivos mais paralisam obras — e quanto isso custa?",
+      cards: [
+        {
+          key: "capital",
+          title: "Capital Congelado em Obras Paralisadas",
+          description: "Valor comprometido e não executado em projetos hoje parados.",
+          span: 4,
+          kpi: true,
+        },
+        {
+          key: "pareto",
+          title: "Pareto de Motivos de Paralisação",
+          description: "Quais motivos concentram a maior parte das obras paralisadas.",
+          span: 8,
+        },
+      ],
     },
     {
-      key: "pareto",
-      title: "Pareto de Motivos de Paralisação",
-      description: "Quais motivos concentram a maior parte das obras paralisadas.",
-      span: 6,
+      question: "Como a execução financeira evolui mês a mês?",
+      cards: [
+        {
+          key: "financeiro_mensal",
+          title: "Execução Financeira Mensal",
+          description: "Valor planejado x executado por mês, nos lançamentos com data conhecida.",
+          span: 12,
+        },
+      ],
     },
     {
-      key: "financeiro_mensal",
-      title: "Execução Financeira Mensal",
-      description: "Valor planejado x executado por mês, nos lançamentos com data conhecida.",
-      span: 12,
-    },
-    {
-      key: "geo",
-      title: "Distribuição Geográfica dos Investimentos",
-      description: "Investimento previsto por UF (Nordeste).",
-      span: 12,
+      question: "Como o investimento se distribui entre os estados do Nordeste?",
+      cards: [
+        {
+          key: "geo",
+          title: "Distribuição Geográfica dos Investimentos",
+          description: "Investimento previsto por UF (Nordeste).",
+          span: 12,
+        },
+      ],
     },
   ];
 
   var cardUrls = CONFIG.metabaseCardUrls || {};
-  var grid = document.getElementById("panel-grid");
+  var groupsEl = document.getElementById("panel-groups");
 
-  var available = SECTIONS.filter(function (s) {
-    return !!cardUrls[s.key];
+  var availableGroups = GROUPS.map(function (group) {
+    return { question: group.question, cards: group.cards.filter(function (c) { return !!cardUrls[c.key]; }) };
+  }).filter(function (group) {
+    return group.cards.length > 0;
   });
 
-  if (available.length === 0) {
-    grid.innerHTML =
-      '<div class="panel-card span-12"><div class="panel-empty">' +
+  if (availableGroups.length === 0) {
+    groupsEl.innerHTML =
+      '<div class="panel-section"><div class="panel-card span-12"><div class="panel-empty">' +
       "Dashboards do Metabase ainda não foram provisionados. Rode <code>make metabase-provision</code> e recarregue esta página." +
-      "</div></div>";
+      "</div></div></div>";
   } else {
-    grid.innerHTML = available
-      .map(function (s) {
+    groupsEl.innerHTML = availableGroups
+      .map(function (group) {
+        var cardsHtml = group.cards
+          .map(function (s) {
+            return (
+              '<div class="panel-card span-' +
+              s.span +
+              (s.kpi ? " kpi" : "") +
+              '">' +
+              "<header><h2>" +
+              s.title +
+              "</h2><p>" +
+              s.description +
+              "</p></header>" +
+              '<iframe src="' +
+              cardUrls[s.key] +
+              '#titled=false&bordered=false" loading="lazy"></iframe>' +
+              "</div>"
+            );
+          })
+          .join("");
         return (
-          '<div class="panel-card span-' +
-          s.span +
-          (s.kpi ? " kpi" : "") +
-          '">' +
-          "<header><h2>" +
-          s.title +
-          "</h2><p>" +
-          s.description +
-          "</p></header>" +
-          '<iframe src="' +
-          cardUrls[s.key] +
-          '#titled=false&bordered=false" loading="lazy"></iframe>' +
-          "</div>"
+          '<section class="panel-section">' +
+          '<h2 class="section-question">' +
+          group.question +
+          "</h2>" +
+          '<div class="panel-grid">' +
+          cardsHtml +
+          "</div>" +
+          "</section>"
         );
       })
       .join("");
@@ -134,6 +175,15 @@
     return Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   }
 
+  // A API do Obrasgov.br não informa o valor previsto de algumas poucas obras
+  // (confirmado na Etapa 04 — não é bug do pipeline). Em vez de "R$ 0", avisa.
+  function valorPrevistoAvisoHtml(value) {
+    if (value === null || value === undefined || value === 0) {
+      return '<span class="dado-aviso" title="A API do Obrasgov.br não informou o valor previsto desta obra">⚠ não informado</span>';
+    }
+    return brl(value);
+  }
+
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -164,7 +214,7 @@
               "<div class=\"vigencia-meta\">" + escapeHtml(obra.uf || "") + " — " + escapeHtml(obra.situacao || "") + "</div>" +
               "</td>" +
               "<td class=\"vigencia-datas\">" + (obra.dt_inicial_prevista || "?") + " → " + (obra.dt_final_prevista || "?") + "</td>" +
-              "<td>" + brl(obra.valor_previsto) + "</td>" +
+              "<td>" + valorPrevistoAvisoHtml(obra.valor_previsto) + "</td>" +
               "<td>" +
               '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
               '<span class="progress-label">' + (obra.percentual_execucao_fisica === null ? "não informado" : pct.toFixed(0) + "%") + "</span>" +
@@ -176,8 +226,9 @@
           .join("");
 
         el.innerHTML =
+          '<h2 class="section-question">Quais obras estão mais atrasadas em relação ao prazo previsto?</h2>' +
           '<div class="panel-card span-12">' +
-          "<header><h2>Vigência e Progresso</h2><p>Obras com maior atraso projetado sobre o prazo previsto (início → fim).</p></header>" +
+          "<header><h2>Vigência e Progresso</h2><p>Início → fim previsto e % de execução física, ordenado pelo maior atraso projetado.</p></header>" +
           '<div class="vigencia-table-wrap">' +
           '<table class="vigencia-table">' +
           "<thead><tr><th>Obra</th><th>Vigência prevista</th><th>Valor previsto</th><th>Execução física</th><th>Atraso projetado</th></tr></thead>" +

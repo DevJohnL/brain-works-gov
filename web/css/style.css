@@ -318,12 +318,28 @@ body {
   white-space: nowrap;
 }
 
+.panel-section {
+  max-width: 1180px;
+  margin: 0 auto 28px;
+}
+
+.section-question {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin: 0 0 14px;
+}
+
 .panel-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 16px;
   max-width: 1180px;
   margin: 0 auto;
+}
+
+.panel-grid + .panel-grid {
+  margin-top: 16px;
 }
 
 .panel-card {
@@ -489,6 +505,16 @@ body {
   height: 100%;
   background: var(--brand);
   border-radius: 999px;
+}
+
+.dado-aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-paralisada);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: help;
 }
 
 .progress-label {

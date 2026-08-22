@@ -64,6 +64,13 @@
     return Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
 
+  function valorPrevistoAvisoHtml(value) {
+    if (value === null || value === undefined || value === 0) {
+      return '<span class="dado-aviso" title="A API do Obrasgov.br não informou o valor previsto desta obra">⚠ valor previsto não informado pela fonte</span>';
+    }
+    return escapeHtml(brl(value));
+  }
+
   function popupHtml(obra) {
     var meta = STATUS_META[obra.situacao] || STATUS_META["Cadastrada"];
     return (
@@ -79,8 +86,9 @@
       meta.label +
       "</p>" +
       "<p>" +
-      brl(obra.valor_previsto) +
-      " previsto</p>" +
+      valorPrevistoAvisoHtml(obra.valor_previsto) +
+      (obra.valor_previsto ? " previsto" : "") +
+      "</p>" +
       '<button type="button" data-sk-projeto="' +
       obra.sk_projeto +
       '">Ver detalhes</button>' +
@@ -109,7 +117,7 @@
       ["Natureza", [obra.natureza_intervencao, obra.especie_intervencao].filter(Boolean).join(" / ") || "não informado"],
       ["Início previsto", obra.dt_inicial_prevista || "não informado"],
       ["Fim previsto", obra.dt_final_prevista || "não informado"],
-      ["Valor previsto", brl(obra.valor_previsto)],
+      ["Valor previsto", valorPrevistoAvisoHtml(obra.valor_previsto), true],
       ["Valor executado", brl(obra.valor_executado)],
       [
         "Execução física",
@@ -122,7 +130,8 @@
     var dl = document.getElementById("modal-fields");
     dl.innerHTML = fields
       .map(function (f) {
-        return "<dt>" + escapeHtml(f[0]) + "</dt><dd>" + escapeHtml(f[1]) + "</dd>";
+        var value = f[2] ? f[1] : escapeHtml(f[1]);
+        return "<dt>" + escapeHtml(f[0]) + "</dt><dd>" + value + "</dd>";
       })
       .join("");
 

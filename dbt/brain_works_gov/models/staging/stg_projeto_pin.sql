@@ -1,3 +1,5 @@
+{{ config(materialized='table') }}
+
 with parsed as (
     select
         id_projeto_investimento,
