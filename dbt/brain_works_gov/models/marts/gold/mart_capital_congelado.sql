@@ -9,11 +9,7 @@ financeiro as (
         sum(
             greatest(
                 0,
-                case
-                    when ff.tipo_movimento = 'EMPENHO' then ff.valor_principal - coalesce(ff.pago, 0)
-                    when ff.tipo_movimento = 'CONTRATO' then ff.valor_principal - coalesce(ff.valor_acumulado_contrato, 0)
-                    else 0
-                end
+                ff.valor_principal - least(coalesce(ff.valor_executado_bruto, 0), ff.valor_principal)
             )
         ) as valor_congelado
     from {{ ref('fct_execucao_financeira') }} ff

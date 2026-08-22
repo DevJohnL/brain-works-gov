@@ -68,9 +68,15 @@ models:
       - name: latitude
         tests:
           - not_null
+          - dbt_utils.accepted_range:
+              min_value: -19
+              max_value: 2
       - name: longitude
         tests:
           - not_null
+          - dbt_utils.accepted_range:
+              min_value: -49
+              max_value: -32
 
   - name: mart_visao_geral_nordeste
     description: >

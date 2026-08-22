@@ -1,0 +1,14 @@
+version: 2
+
+seeds:
+  - name: uf_bounding_box
+    description: >
+      Bounding box (lat/lon min/max) por UF do Nordeste, usado em
+      mart_mapa_obras para filtrar pins geograficamente plausíveis por
+      estado — mais preciso que um único retângulo para toda a região,
+      que incluía uma faixa larga de oceano Atlântico.
+    columns:
+      - name: uf
+        tests:
+          - unique
+          - not_null

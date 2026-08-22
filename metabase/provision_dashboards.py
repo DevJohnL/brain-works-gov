@@ -28,6 +28,19 @@ BRAZIL_GEOJSON_URL = (
 
 DASHBOARD_NAME = "Obrasgov.br - Storytelling Analitico"
 
+
+def currency_column_settings(*column_names):
+    return {
+        json.dumps(["name", name]): {
+            "number_style": "currency",
+            "currency": "BRL",
+            "currency_style": "symbol",
+            "decimals": 0,
+        }
+        for name in column_names
+    }
+
+
 CARD_DEFS = [
     {
         "key": "risco",
@@ -51,7 +64,9 @@ CARD_DEFS = [
         "name": "Capital Congelado em Projetos Paralisados",
         "sql": "select valor_total_congelado from gold.mart_capital_congelado",
         "display": "scalar",
-        "visualization_settings": {},
+        "visualization_settings": {
+            "column_settings": currency_column_settings("valor_total_congelado"),
+        },
         "layout": {"row": 8, "col": 0, "size_x": 4, "size_y": 4},
     },
     {
@@ -99,7 +114,9 @@ CARD_DEFS = [
         "name": "Investimento Previsto (Nordeste)",
         "sql": "select valor_total_previsto from gold.mart_visao_geral_nordeste",
         "display": "scalar",
-        "visualization_settings": {},
+        "visualization_settings": {
+            "column_settings": currency_column_settings("valor_total_previsto"),
+        },
         "layout": {"row": 25, "col": 2, "size_x": 3, "size_y": 4},
     },
     {
@@ -107,7 +124,9 @@ CARD_DEFS = [
         "name": "Investimento Executado (Nordeste)",
         "sql": "select valor_total_executado from gold.mart_visao_geral_nordeste",
         "display": "scalar",
-        "visualization_settings": {},
+        "visualization_settings": {
+            "column_settings": currency_column_settings("valor_total_executado"),
+        },
         "layout": {"row": 25, "col": 5, "size_x": 3, "size_y": 4},
     },
     {
@@ -138,6 +157,7 @@ CARD_DEFS = [
             "pie.dimension": "eixo",
             "pie.metric": "valor_previsto",
             "pie.show_legend": True,
+            "column_settings": currency_column_settings("valor_previsto"),
         },
         "layout": {"row": 29, "col": 0, "size_x": 6, "size_y": 8},
     },
@@ -154,6 +174,7 @@ CARD_DEFS = [
             "graph.metrics": ["valor_planejado", "valor_executado"],
             "graph.x_axis.title_text": "Mes",
             "graph.y_axis.title_text": "Valor (R$)",
+            "column_settings": currency_column_settings("valor_planejado", "valor_executado"),
         },
         "layout": {"row": 29, "col": 6, "size_x": 6, "size_y": 8},
     },
@@ -263,9 +284,6 @@ def ensure_cards(session, db_id):
 
     card_ids = {}
     for card in CARD_DEFS:
-        if card["name"] in by_name:
-            card_ids[card["key"]] = by_name[card["name"]]
-            continue
         payload = {
             "name": card["name"],
             "dataset_query": {
@@ -275,9 +293,19 @@ def ensure_cards(session, db_id):
             },
             "display": card["display"],
             "visualization_settings": card["visualization_settings"],
-            "collection_id": None,
         }
-        status, body = _request("POST", "/api/card", session=session, payload=payload)
+        if card["name"] in by_name:
+            card_id = by_name[card["name"]]
+            status, body = _request(
+                "PUT", f"/api/card/{card_id}", session=session, payload=payload
+            )
+            if status != 200:
+                raise SystemExit(f"Falha ao atualizar o card '{card['name']}': {status} {body}")
+            card_ids[card["key"]] = card_id
+            continue
+        status, body = _request(
+            "POST", "/api/card", session=session, payload={**payload, "collection_id": None}
+        )
         if status != 200:
             raise SystemExit(f"Falha ao criar o card '{card['name']}': {status} {body}")
         card_ids[card["key"]] = body["id"]

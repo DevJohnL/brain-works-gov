@@ -75,7 +75,16 @@ select
     movimentos.rppago,
     movimentos.valor_acumulado_contrato,
     movimentos.valor_utilizado_pi_contrato,
-    movimentos.valor_incluido_contrato
+    movimentos.valor_incluido_contrato,
+    case
+        when movimentos.tipo_movimento = 'EMPENHO'
+            then coalesce(movimentos.pago, movimentos.liquidado)
+        else coalesce(
+            movimentos.valor_acumulado_contrato,
+            movimentos.valor_utilizado_pi_contrato,
+            movimentos.valor_incluido_contrato
+        )
+    end as valor_executado_bruto
 from movimentos
 left join projeto on projeto.id_projeto_investimento = movimentos.id_projeto_investimento
 left join localidade on localidade.uf = projeto.uf_principal

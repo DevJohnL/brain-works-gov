@@ -139,3 +139,14 @@ models:
           - relationships:
               to: ref('dim_tempo')
               field: sk_tempo
+      - name: valor_executado_bruto
+        description: >
+          Valor executado do movimento com fallback: para EMPENHO usa
+          pago, caindo para liquidado quando pago ainda não foi
+          registrado; para CONTRATO usa valor_acumulado_contrato, caindo
+          para valor_utilizado_pi_contrato e depois valor_incluido_contrato.
+          Evita que a esparsidade de um único campo na origem apareça como
+          "zero real" de execução financeira. Ainda pode ser nulo quando
+          nenhuma das fontes está preenchida — nesse caso os marts a
+          jusante tratam como 0 via coalesce, mas o gap fica sinalizado
+          pelo teste em mart_mapa_obras_resumo.

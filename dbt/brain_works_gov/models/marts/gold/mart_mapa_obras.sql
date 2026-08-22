@@ -1,12 +1,21 @@
-with pin as (
+with pin_raw as (
     select * from {{ ref('stg_projeto_pin') }}
     where latitude is not null
         and longitude is not null
-        and latitude between -19 and 2
-        and longitude between -49 and -32
 ),
 projeto as (
     select * from {{ ref('dim_projeto') }}
+),
+uf_bbox as (
+    select * from {{ ref('uf_bounding_box') }}
+),
+pin as (
+    select pin_raw.*
+    from pin_raw
+    join projeto on projeto.id_projeto_investimento = pin_raw.id_projeto_investimento
+    join uf_bbox on uf_bbox.uf = projeto.uf_principal
+    where pin_raw.latitude between uf_bbox.lat_min and uf_bbox.lat_max
+        and pin_raw.longitude between uf_bbox.lon_min and uf_bbox.lon_max
 ),
 localidade as (
     select sk_localidade, uf, nome_uf, regiao from {{ ref('dim_localidade') }}
@@ -14,8 +23,7 @@ localidade as (
 financeiro_projeto as (
     select
         sk_projeto,
-        sum(case when tipo_movimento = 'EMPENHO' then least(coalesce(pago, 0), valor_principal) else 0 end) as valor_pago,
-        sum(case when tipo_movimento = 'CONTRATO' then least(coalesce(valor_acumulado_contrato, 0), valor_principal) else 0 end) as valor_acumulado_contrato
+        sum(least(coalesce(valor_executado_bruto, 0), valor_principal)) as valor_executado
     from {{ ref('fct_execucao_financeira') }}
     group by sk_projeto
 ),
@@ -41,7 +49,7 @@ select
     pin.latitude,
     pin.longitude,
     coalesce(ip.valor_previsto, 0) as valor_previsto,
-    coalesce(fp.valor_pago, 0) + coalesce(fp.valor_acumulado_contrato, 0) as valor_executado,
+    coalesce(fp.valor_executado, 0) as valor_executado,
     fisica.percentual_execucao_fisica,
     fisica.dias_de_atraso_projetado
 from pin

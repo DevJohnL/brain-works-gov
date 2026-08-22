@@ -1,8 +1,7 @@
 with financeiro_projeto as (
     select
         sk_projeto,
-        sum(case when tipo_movimento = 'EMPENHO' then least(coalesce(pago, 0), valor_principal) else 0 end) as valor_pago,
-        sum(case when tipo_movimento = 'CONTRATO' then least(coalesce(valor_acumulado_contrato, 0), valor_principal) else 0 end) as valor_acumulado_contrato
+        sum(least(coalesce(valor_executado_bruto, 0), valor_principal)) as valor_executado
     from {{ ref('fct_execucao_financeira') }}
     group by sk_projeto
 )
@@ -10,7 +9,7 @@ with financeiro_projeto as (
 select
     count(distinct dp.sk_projeto) as qtd_obras,
     sum(coalesce(ip.valor_previsto, 0)) as valor_total_previsto,
-    sum(coalesce(fp.valor_pago, 0) + coalesce(fp.valor_acumulado_contrato, 0)) as valor_total_executado,
+    sum(coalesce(fp.valor_executado, 0)) as valor_total_executado,
     round(avg(fr.percentual_execucao_fisica), 2) as pct_execucao_media,
     count(distinct case when dp.situacao = 'Paralisada' then dp.sk_projeto end) as qtd_paralisadas
 from {{ ref('dim_projeto') }} dp
