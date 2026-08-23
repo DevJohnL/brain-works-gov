@@ -17,6 +17,7 @@ select distinct on (sk_projeto)
     longitude,
     valor_previsto,
     valor_executado,
+    tem_execucao_financeira_registrada,
     percentual_execucao_fisica,
     dias_de_atraso_projetado
 from {{ ref('mart_mapa_obras') }}

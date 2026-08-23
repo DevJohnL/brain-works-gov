@@ -21,6 +21,7 @@
           title: "Obras com Dinheiro Gasto mas Pouco Avanço",
           description: "As 15 obras onde o gasto financeiro mais destoa do progresso físico real.",
           span: 12,
+          tall: true,
         },
       ],
     },
@@ -95,6 +96,7 @@
               '<div class="panel-card span-' +
               s.span +
               (s.kpi ? " kpi" : "") +
+              (s.tall ? " tall" : "") +
               '">' +
               "<header><h2>" +
               s.title +
@@ -131,10 +133,10 @@
 
   var KPI_DEFS = [
     { field: "qtd_obras", label: "Obras no Nordeste", format: "int" },
-    { field: "valor_total_previsto", label: "Investimento Previsto", format: "brl" },
-    { field: "valor_total_executado", label: "Investimento Executado", format: "brl" },
+    { field: "valor_total_previsto", label: "Investimento Previsto", format: "brl", tone: "good" },
+    { field: "valor_total_executado", label: "Investimento Executado", format: "brl", tone: "good" },
     { field: "pct_execucao_media", label: "Progresso Médio das Obras", format: "pct" },
-    { field: "qtd_paralisadas", label: "Obras Paralisadas", format: "int" },
+    { field: "qtd_paralisadas", label: "Obras Paralisadas", format: "int", tone: "bad" },
   ];
 
   function formatValue(value, format) {
@@ -159,7 +161,9 @@
           return (
             '<div class="kpi-card"><span class="kpi-label">' +
             kpi.label +
-            '</span><span class="kpi-value">' +
+            '</span><span class="kpi-value' +
+            (kpi.tone ? " kpi-" + kpi.tone : "") +
+            '">' +
             formatValue(row[kpi.field], kpi.format) +
             "</span></div>"
           );
@@ -172,8 +176,6 @@
 
   var brl = window.BWG_FORMAT.brl;
 
-  // A API do Obrasgov.br não informa o valor previsto de algumas poucas obras
-  // (confirmado na Etapa 04 — não é bug do pipeline). Em vez de "R$ 0", avisa.
   function valorPrevistoAvisoHtml(value) {
     if (value === null || value === undefined || value === 0) {
       return '<span class="dado-aviso" title="A API do Obrasgov.br não informou o valor previsto desta obra">⚠ não informado</span>';

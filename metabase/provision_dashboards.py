@@ -24,12 +24,24 @@ DB_DISPLAY_NAME = "Obrasgov DW"
 AIRFLOW_API_USER = os.environ.get("AIRFLOW_API_USER", "web_trigger")
 AIRFLOW_API_PASSWORD = os.environ.get("AIRFLOW_API_PASSWORD", "BrainWorksGovWeb#2026")
 
-# Servido localmente pelo container do Metabase (volume montado em docker-compose.yml),
-# em vez de buscado do GitHub em runtime — evita que o provisionamento (e, por
-# depends_on, o front-end inteiro) quebre por falta de rede/GitHub bloqueado.
 BRAZIL_GEOJSON_URL = "file:///geojson/brazil-states.geojson"
 
 DASHBOARD_NAME = "Obrasgov.br - Storytelling Analitico"
+
+DATA_INICIO_PARAMETER_ID = "d6a1f6b2-19d4-4c9e-9d2a-2f9b6f6a10a1"
+DATA_INICIO_TAG_ID = "b7a2f6c3-2ae5-4d0f-8e3b-3a0c7f7b21b2"
+FINANCEIRO_MENSAL_TAG_ID = "c1e4a9d5-6f3b-4a2e-9c1d-8b2f5e7a3c44"
+
+DASHBOARD_PARAMETERS = [
+    {
+        "id": DATA_INICIO_PARAMETER_ID,
+        "name": "Início previsto a partir de",
+        "slug": "data_inicio",
+        "type": "date/single",
+        "sectionId": "date",
+        "default": "2023-01-01",
+    }
+]
 
 
 def currency_column_settings(*column_names, decimals=1, scale=0.000001, suffix=" M"):
@@ -46,26 +58,66 @@ def currency_column_settings(*column_names, decimals=1, scale=0.000001, suffix="
     }
 
 
+def currency_billions_column_settings(*column_names, decimals=1):
+    return currency_column_settings(*column_names, decimals=decimals, scale=0.000000001, suffix=" B")
+
+
+def percent_column_settings(*column_names, decimals=0):
+    return {
+        json.dumps(["name", name]): {
+            "number_style": "decimal",
+            "suffix": "%",
+            "decimals": decimals,
+        }
+        for name in column_names
+    }
+
+
 CARD_DEFS = [
     {
         "key": "risco",
         "name": "Top 15 Obras com Maior Descompasso entre Execucao Financeira e Fisica",
         "sql": (
             "select nome as \"Obra\", "
-            "abs(percentual_execucao_financeira - percentual_execucao_fisica) as \"Descompasso (p.p.)\" "
+            "percentual_execucao_financeira as \"% Execucao Financeira\", "
+            "percentual_execucao_fisica as \"% Execucao Fisica\", "
+            "(percentual_execucao_financeira - percentual_execucao_fisica) as \"Descompasso (p.p.)\" "
             "from gold.mart_risco_execucao "
             "where percentual_execucao_financeira is not null and percentual_execucao_fisica is not null "
+            # so o caso de risco de gestao: dinheiro ja gasto adiantado em relacao ao avanco fisico.
+            # o caso inverso (obra concluida sem lancamento financeiro na fonte) e' gap de dados, nao risco.
+            "and percentual_execucao_financeira > percentual_execucao_fisica "
+            "[[and dt_inicial_prevista >= {{data_inicio}}]] "
             "order by \"Descompasso (p.p.)\" desc limit 15"
         ),
-        "display": "bar",
+        "template_tags": {
+            "data_inicio": {
+                "id": DATA_INICIO_TAG_ID,
+                "name": "data_inicio",
+                "display-name": "Início previsto a partir de",
+                "type": "date",
+                "default": "2023-01-01",
+            }
+        },
+        "parameter_mappings": [
+            {
+                "parameter_id": DATA_INICIO_PARAMETER_ID,
+                "target": ["variable", ["template-tag", "data_inicio"]],
+            }
+        ],
+        "display": "row",
         "visualization_settings": {
             "graph.dimensions": ["Obra"],
-            "graph.metrics": ["Descompasso (p.p.)"],
+            "graph.metrics": ["% Execucao Financeira", "% Execucao Fisica"],
             "graph.x_axis.title_text": "Obra",
-            "graph.y_axis.title_text": "Descompasso entre % financeiro e % físico",
+            "graph.y_axis.title_text": "Percentual de execução (%)",
             "graph.show_values": True,
+            "graph.max_categories": 20,
+            "column_settings": percent_column_settings(
+                "% Execucao Financeira", "% Execucao Fisica", "Descompasso (p.p.)"
+            ),
         },
-        "layout": {"row": 0, "col": 0, "size_x": 12, "size_y": 8},
+        "layout": {"row": 0, "col": 0, "size_x": 24, "size_y": 11},
     },
     {
         "key": "capital",
@@ -75,21 +127,35 @@ CARD_DEFS = [
         "visualization_settings": {
             "column_settings": currency_column_settings("valor_total_congelado"),
         },
-        "layout": {"row": 8, "col": 0, "size_x": 4, "size_y": 4},
+        "layout": {"row": 11, "col": 0, "size_x": 4, "size_y": 9},
     },
     {
         "key": "pareto",
         "name": "Top 10 Motivos de Paralisacao",
         "sql": (
-            "select motivo_paralisacao as \"Motivo\", qtd_projetos as \"Quantidade de Obras\" "
-            "from gold.mart_pareto_motivos_paralisacao order by qtd_projetos desc limit 10"
+            "with ranked as ("
+            "  select motivo_paralisacao, qtd_projetos,"
+            "  row_number() over (order by qtd_projetos desc) as rn"
+            "  from gold.mart_pareto_motivos_paralisacao"
+            ") "
+            "select \"Motivo\", \"Quantidade de Obras\" from ("
+            "  select motivo_paralisacao as \"Motivo\", qtd_projetos as \"Quantidade de Obras\", 0 as ord"
+            "  from ranked where rn <= 9"
+            "  union all"
+            "  select 'Outros' as \"Motivo\", sum(qtd_projetos) as \"Quantidade de Obras\", 1 as ord"
+            "  from ranked where rn > 9"
+            "  having sum(qtd_projetos) > 0"
+            ") x order by ord, \"Quantidade de Obras\" desc"
         ),
-        "display": "funnel",
+        "display": "row",
         "visualization_settings": {
-            "funnel.dimension": "Motivo",
-            "funnel.metric": "Quantidade de Obras",
+            "graph.dimensions": ["Motivo"],
+            "graph.metrics": ["Quantidade de Obras"],
+            "graph.show_values": True,
+            "graph.x_axis.title_text": "Motivo",
+            "graph.y_axis.title_text": "Quantidade de Obras",
         },
-        "layout": {"row": 8, "col": 4, "size_x": 8, "size_y": 8},
+        "layout": {"row": 11, "col": 4, "size_x": 20, "size_y": 9},
     },
     {
         "key": "geo",
@@ -105,9 +171,11 @@ CARD_DEFS = [
             "map.region": "brazil_states",
             "map.metric_column": "valor_total_previsto",
             "map.dimension_column": "uf",
-            "column_settings": currency_column_settings("valor_total_previsto"),
+            "map.metric": "valor_total_previsto",
+            "map.dimension": "uf",
+            "column_settings": currency_billions_column_settings("valor_total_previsto"),
         },
-        "layout": {"row": 16, "col": 0, "size_x": 8, "size_y": 9},
+        "layout": {"row": 20, "col": 0, "size_x": 8, "size_y": 9},
     },
     {
         "key": "ranking_uf",
@@ -121,9 +189,9 @@ CARD_DEFS = [
             "graph.dimensions": ["UF"],
             "graph.metrics": ["Investimento Previsto"],
             "graph.show_values": True,
-            "column_settings": currency_column_settings("Investimento Previsto"),
+            "column_settings": currency_billions_column_settings("Investimento Previsto"),
         },
-        "layout": {"row": 16, "col": 8, "size_x": 4, "size_y": 9},
+        "layout": {"row": 20, "col": 8, "size_x": 16, "size_y": 9},
     },
     {
         "key": "vg_qtd_obras",
@@ -131,7 +199,7 @@ CARD_DEFS = [
         "sql": "select qtd_obras from gold.mart_visao_geral_nordeste",
         "display": "scalar",
         "visualization_settings": {},
-        "layout": {"row": 25, "col": 0, "size_x": 2, "size_y": 4},
+        "layout": {"row": 29, "col": 8, "size_x": 6, "size_y": 5},
     },
     {
         "key": "vg_valor_previsto",
@@ -139,9 +207,9 @@ CARD_DEFS = [
         "sql": "select valor_total_previsto from gold.mart_visao_geral_nordeste",
         "display": "scalar",
         "visualization_settings": {
-            "column_settings": currency_column_settings("valor_total_previsto"),
+            "column_settings": currency_billions_column_settings("valor_total_previsto"),
         },
-        "layout": {"row": 25, "col": 2, "size_x": 3, "size_y": 4},
+        "layout": {"row": 29, "col": 0, "size_x": 4, "size_y": 5},
     },
     {
         "key": "vg_valor_executado",
@@ -149,9 +217,9 @@ CARD_DEFS = [
         "sql": "select valor_total_executado from gold.mart_visao_geral_nordeste",
         "display": "scalar",
         "visualization_settings": {
-            "column_settings": currency_column_settings("valor_total_executado"),
+            "column_settings": currency_billions_column_settings("valor_total_executado"),
         },
-        "layout": {"row": 25, "col": 5, "size_x": 3, "size_y": 4},
+        "layout": {"row": 29, "col": 4, "size_x": 4, "size_y": 5},
     },
     {
         "key": "vg_pct_execucao",
@@ -159,7 +227,7 @@ CARD_DEFS = [
         "sql": "select pct_execucao_media from gold.mart_visao_geral_nordeste",
         "display": "scalar",
         "visualization_settings": {},
-        "layout": {"row": 25, "col": 8, "size_x": 2, "size_y": 4},
+        "layout": {"row": 29, "col": 14, "size_x": 5, "size_y": 5},
     },
     {
         "key": "vg_qtd_paralisadas",
@@ -167,7 +235,41 @@ CARD_DEFS = [
         "sql": "select qtd_paralisadas from gold.mart_visao_geral_nordeste",
         "display": "scalar",
         "visualization_settings": {},
-        "layout": {"row": 25, "col": 10, "size_x": 2, "size_y": 4},
+        "layout": {"row": 29, "col": 19, "size_x": 5, "size_y": 5},
+    },
+    {
+        "key": "financeiro_mensal",
+        "name": "Execucao Financeira Mensal",
+        "sql": (
+            "select mes, valor_planejado, valor_executado "
+            "from gold.mart_execucao_financeira_mensal "
+            "where 1=1 [[and mes >= {{data_inicio}}]] "
+            "order by mes"
+        ),
+        "template_tags": {
+            "data_inicio": {
+                "id": FINANCEIRO_MENSAL_TAG_ID,
+                "name": "data_inicio",
+                "display-name": "Início previsto a partir de",
+                "type": "date",
+                "default": "2023-01-01",
+            }
+        },
+        "parameter_mappings": [
+            {
+                "parameter_id": DATA_INICIO_PARAMETER_ID,
+                "target": ["variable", ["template-tag", "data_inicio"]],
+            }
+        ],
+        "display": "line",
+        "visualization_settings": {
+            "graph.dimensions": ["mes"],
+            "graph.metrics": ["valor_planejado", "valor_executado"],
+            "graph.x_axis.title_text": "Mes",
+            "graph.y_axis.title_text": "Valor (R$)",
+            "column_settings": currency_billions_column_settings("valor_planejado", "valor_executado"),
+        },
+        "layout": {"row": 34, "col": 0, "size_x": 24, "size_y": 8},
     },
     {
         "key": "eixo",
@@ -181,27 +283,11 @@ CARD_DEFS = [
             "pie.dimension": "eixo",
             "pie.metric": "valor_previsto",
             "pie.show_legend": True,
-            "pie.percent_visibility": "always",
-            "column_settings": currency_column_settings("valor_previsto"),
+            "pie.percent_visibility": "legend",
+            "version": 2,
+            "column_settings": currency_billions_column_settings("valor_previsto"),
         },
-        "layout": {"row": 29, "col": 0, "size_x": 6, "size_y": 8},
-    },
-    {
-        "key": "financeiro_mensal",
-        "name": "Execucao Financeira Mensal",
-        "sql": (
-            "select mes, valor_planejado, valor_executado "
-            "from gold.mart_execucao_financeira_mensal order by mes"
-        ),
-        "display": "line",
-        "visualization_settings": {
-            "graph.dimensions": ["mes"],
-            "graph.metrics": ["valor_planejado", "valor_executado"],
-            "graph.x_axis.title_text": "Mes",
-            "graph.y_axis.title_text": "Valor (R$)",
-            "column_settings": currency_column_settings("valor_planejado", "valor_executado"),
-        },
-        "layout": {"row": 29, "col": 6, "size_x": 6, "size_y": 8},
+        "layout": {"row": 42, "col": 0, "size_x": 24, "size_y": 9},
     },
 ]
 
@@ -285,21 +371,19 @@ def ensure_database(session):
 
 
 def ensure_brazil_geojson(session):
-    # Falha aqui não deve derrubar o provisionamento inteiro (e, por
-    # depends_on, o front-end) — só o card de mapa fica sem o contorno
-    # customizado do Brasil; o resto do dashboard continua funcionando.
     try:
         _, current = _request("GET", "/api/setting/custom-geojson", session=session)
-        if "brazil_states" in (current or {}):
-            return
-        merged = dict(current or {})
-        merged["brazil_states"] = {
+        expected = {
             "name": "Brasil (UFs)",
             "url": BRAZIL_GEOJSON_URL,
             "region_key": "sigla",
             "region_name": "name",
             "builtin": False,
         }
+        if (current or {}).get("brazil_states") == expected:
+            return
+        merged = dict(current or {})
+        merged["brazil_states"] = expected
         status, body = _request(
             "PUT", "/api/setting", session=session, payload={"custom-geojson": merged}
         )
@@ -319,7 +403,10 @@ def ensure_cards(session, db_id):
             "name": card["name"],
             "dataset_query": {
                 "type": "native",
-                "native": {"query": card["sql"], "template-tags": {}},
+                "native": {
+                    "query": card["sql"],
+                    "template-tags": card.get("template_tags", {}),
+                },
                 "database": db_id,
             },
             "display": card["display"],
@@ -361,7 +448,12 @@ def ensure_dashboard(session, card_ids):
         dash_id = body["id"]
 
     layout = [
-        {"id": -(i + 1), "card_id": card_ids[card["key"]], **card["layout"]}
+        {
+            "id": -(i + 1),
+            "card_id": card_ids[card["key"]],
+            "parameter_mappings": card.get("parameter_mappings", []),
+            **card["layout"],
+        }
         for i, card in enumerate(CARD_DEFS)
     ]
     status, body = _request(
@@ -369,6 +461,15 @@ def ensure_dashboard(session, card_ids):
     )
     if status != 200:
         raise SystemExit(f"Falha ao montar o dashboard: {status} {body}")
+
+    status, body = _request(
+        "PUT",
+        f"/api/dashboard/{dash_id}",
+        session=session,
+        payload={"parameters": DASHBOARD_PARAMETERS},
+    )
+    if status != 200:
+        raise SystemExit(f"Falha ao configurar os filtros do dashboard: {status} {body}")
     return dash_id
 
 

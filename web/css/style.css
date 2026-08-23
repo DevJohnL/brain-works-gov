@@ -14,7 +14,6 @@
   --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
   --warning: #fab219;
 
-  /* Vermelho = situação ruim/crítica, verde = boa, neutras em azul/cinza — espelha STATUS_META em js/map.js */
   --status-cadastrada: #898781;
   --status-em-execucao: #2a78d6;
   --status-concluida: #0ca30c;
@@ -391,6 +390,14 @@ body {
   color: var(--ink-primary);
 }
 
+.kpi-card .kpi-value.kpi-good {
+  color: var(--status-concluida);
+}
+
+.kpi-card .kpi-value.kpi-bad {
+  color: var(--status-paralisada);
+}
+
 .panel-card header {
   padding: 12px 16px;
   border-bottom: 1px solid var(--hairline);
@@ -433,6 +440,10 @@ body {
 
 .panel-card.kpi iframe {
   min-height: 160px;
+}
+
+.panel-card.tall iframe {
+  min-height: 1150px;
 }
 
 .panel-empty {
@@ -487,10 +498,15 @@ body {
   margin-top: 2px;
 }
 
-.vigencia-datas,
-.vigencia-atraso {
+.vigencia-datas {
   white-space: nowrap;
   color: var(--ink-secondary);
+}
+
+.vigencia-atraso {
+  white-space: nowrap;
+  color: var(--status-paralisada);
+  font-weight: 600;
 }
 
 .progress-bar {

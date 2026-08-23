@@ -68,6 +68,13 @@
     return escapeHtml(brl(value));
   }
 
+  function valorExecutadoHtml(obra) {
+    if (!obra.tem_execucao_financeira_registrada) {
+      return '<span class="dado-aviso" title="A API do Obrasgov.br não retornou nenhum empenho ou contrato para esta obra">⚠ sem execução financeira registrada na fonte</span>';
+    }
+    return escapeHtml(brl(obra.valor_executado));
+  }
+
   function popupHtml(obra) {
     var meta = STATUS_META[obra.situacao] || STATUS_META["Cadastrada"];
     return (
@@ -115,7 +122,7 @@
       ["Início previsto", obra.dt_inicial_prevista || "não informado"],
       ["Fim previsto", obra.dt_final_prevista || "não informado"],
       ["Valor previsto", valorPrevistoAvisoHtml(obra.valor_previsto), true],
-      ["Valor já gasto", brl(obra.valor_executado)],
+      ["Valor já gasto", valorExecutadoHtml(obra), true],
       [
         "Progresso da obra",
         obra.percentual_execucao_fisica === null || obra.percentual_execucao_fisica === undefined
@@ -184,7 +191,7 @@
   function loadObras() {
     var url =
       CONFIG.postgrestUrl +
-      "/mart_mapa_obras_resumo?select=sk_projeto,id_projeto_investimento,nome,situacao,natureza_intervencao,especie_intervencao,endereco,dt_inicial_prevista,dt_final_prevista,uf,nome_uf,regiao,latitude,longitude,valor_previsto,valor_executado,percentual_execucao_fisica,dias_de_atraso_projetado";
+      "/mart_mapa_obras_resumo?select=sk_projeto,id_projeto_investimento,nome,situacao,natureza_intervencao,especie_intervencao,endereco,dt_inicial_prevista,dt_final_prevista,uf,nome_uf,regiao,latitude,longitude,valor_previsto,valor_executado,tem_execucao_financeira_registrada,percentual_execucao_fisica,dias_de_atraso_projetado";
 
     fetch(url)
       .then(function (resp) {

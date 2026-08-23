@@ -1,11 +1,10 @@
 with projetos_paralisados as (
     select
         dp.id_projeto_investimento,
-        fr.motivo_paralisacao
+        coalesce(fr.motivo_paralisacao, 'Não informado') as motivo_paralisacao
     from {{ ref('dim_projeto') }} dp
-    join {{ ref('int_execucao_fisica_recente') }} fr on fr.sk_projeto = dp.sk_projeto
+    left join {{ ref('int_execucao_fisica_recente') }} fr on fr.sk_projeto = dp.sk_projeto
     where dp.situacao = 'Paralisada'
-      and fr.motivo_paralisacao is not null
 ),
 contagem as (
     select

@@ -16,6 +16,7 @@ select
     dp.situacao,
     dp.uf_principal as uf,
     dl.regiao,
+    dp.dt_inicial_prevista,
     fr.percentual_execucao_fisica,
     fr.dias_de_atraso_projetado,
     coalesce(fp.valor_empenhado, 0) + coalesce(fp.valor_contratado, 0) as valor_previsto,
@@ -23,7 +24,10 @@ select
     case
         when (coalesce(fp.valor_empenhado, 0) + coalesce(fp.valor_contratado, 0)) > 0
             then round(
-                100.0 * (coalesce(fp.valor_pago, 0) + coalesce(fp.valor_acumulado_contrato, 0))
+                100.0 * least(
+                    coalesce(fp.valor_pago, 0) + coalesce(fp.valor_acumulado_contrato, 0),
+                    coalesce(fp.valor_empenhado, 0) + coalesce(fp.valor_contratado, 0)
+                )
                 / (coalesce(fp.valor_empenhado, 0) + coalesce(fp.valor_contratado, 0)),
                 2
             )

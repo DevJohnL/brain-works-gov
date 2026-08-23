@@ -50,6 +50,7 @@ select
     pin.longitude,
     coalesce(ip.valor_previsto, 0) as valor_previsto,
     coalesce(fp.valor_executado, 0) as valor_executado,
+    fp.sk_projeto is not null as tem_execucao_financeira_registrada,
     fisica.percentual_execucao_fisica,
     fisica.dias_de_atraso_projetado
 from pin
