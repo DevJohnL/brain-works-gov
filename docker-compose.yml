@@ -218,7 +218,7 @@ services:
     entrypoint: ["python", "metabase/provision_dashboards.py"]
     environment:
       METABASE_URL: http://metabase:3000
-      METABASE_PUBLIC_URL: http://localhost:3000
+      METABASE_PUBLIC_URL: ${METABASE_PUBLIC_URL:-http://localhost:3000}
       METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL:-admin@brainworksgov.local}
       METABASE_ADMIN_PASSWORD: ${METABASE_ADMIN_PASSWORD:-BrainWorksGov#2026}
       METABASE_ADMIN_FIRST_NAME: ${METABASE_ADMIN_FIRST_NAME:-Admin}
