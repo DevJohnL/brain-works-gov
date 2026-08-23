@@ -30,19 +30,19 @@ silver:
 	$(COMPOSE) exec -T postgres psql -U $${POSTGRES_USER:-obrasgov} -d $${POSTGRES_DB:-obrasgov} < sql/silver/002_transform_load.sql
 
 dbt-deps:
-	$(COMPOSE) run --rm airflow-scheduler bash -c "cd dbt/brain_works_gov && dbt deps"
+	$(COMPOSE) run --rm airflow-scheduler bash -c "cd /opt/airflow/repo/dbt/brain_works_gov && dbt deps"
 
 dbt-run:
-	$(COMPOSE) run --rm airflow-scheduler bash -c "cd dbt/brain_works_gov && dbt run"
+	$(COMPOSE) run --rm airflow-scheduler bash -c "cd /opt/airflow/repo/dbt/brain_works_gov && dbt run"
 
 dbt-test:
-	$(COMPOSE) run --rm airflow-scheduler bash -c "cd dbt/brain_works_gov && dbt test"
+	$(COMPOSE) run --rm airflow-scheduler bash -c "cd /opt/airflow/repo/dbt/brain_works_gov && dbt test"
 
 dbt-snapshot:
-	$(COMPOSE) run --rm airflow-scheduler bash -c "cd dbt/brain_works_gov && dbt snapshot"
+	$(COMPOSE) run --rm airflow-scheduler bash -c "cd /opt/airflow/repo/dbt/brain_works_gov && dbt snapshot"
 
 dbt-docs:
-	$(COMPOSE) run --rm airflow-scheduler bash -c "cd dbt/brain_works_gov && dbt docs generate"
+	$(COMPOSE) run --rm airflow-scheduler bash -c "cd /opt/airflow/repo/dbt/brain_works_gov && dbt docs generate"
 
 metabase-provision:
 	python metabase/provision_dashboards.py
