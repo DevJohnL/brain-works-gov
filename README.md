@@ -332,4 +332,3 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 | 35 | Seed + validação end-to-end | ✅ |
 | 36 | README.md — Etapa 04 | ✅ |
 
-Acompanhamento detalhado das tarefas: board Kanban no Notion.
