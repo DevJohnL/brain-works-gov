@@ -23,6 +23,8 @@ DB_DISPLAY_NAME = "Obrasgov DW"
 
 AIRFLOW_API_USER = os.environ.get("AIRFLOW_API_USER", "web_trigger")
 AIRFLOW_API_PASSWORD = os.environ.get("AIRFLOW_API_PASSWORD", "BrainWorksGovWeb#2026")
+AIRFLOW_PUBLIC_URL = os.environ.get("AIRFLOW_PUBLIC_URL", "http://localhost:8080")
+POSTGREST_PUBLIC_URL = os.environ.get("POSTGREST_PUBLIC_URL", "http://localhost:3001")
 
 BRAZIL_GEOJSON_URL = "file:///geojson/brazil-states.geojson"
 
@@ -513,8 +515,10 @@ def write_web_config(metabase_dashboard_url, metabase_card_urls):
     config = {
         "metabaseDashboardUrl": metabase_dashboard_url,
         "metabaseCardUrls": metabase_card_urls,
+        "airflowUrl": AIRFLOW_PUBLIC_URL,
         "airflowUser": AIRFLOW_API_USER,
         "airflowPassword": AIRFLOW_API_PASSWORD,
+        "postgrestUrl": POSTGREST_PUBLIC_URL,
     }
     with open(WEB_CONFIG_PATH, "w", encoding="utf-8") as f:
         f.write("window.BWG_CONFIG = " + json.dumps(config, ensure_ascii=False, indent=2) + ";\n")
