@@ -5,8 +5,8 @@
     "Cadastrada": { color: "#898781", glyph: "•", label: "Cadastrada" },
     "Em execução": { color: "#2a78d6", glyph: "▶", label: "Em execução" },
     "Concluída": { color: "#0ca30c", glyph: "✓", label: "Concluída" },
-    "Paralisada": { color: "#fab219", glyph: "⏸", label: "Paralisada" },
-    "Inacabada": { color: "#ec835a", glyph: "✕", label: "Inacabada" },
+    "Paralisada": { color: "#d03b3b", glyph: "⏸", label: "Paralisada" },
+    "Inacabada": { color: "#d03b3b", glyph: "✕", label: "Inacabada" },
     "Cancelada": { color: "#d03b3b", glyph: "⊘", label: "Cancelada" },
   };
   var STATUS_ORDER = ["Em execução", "Concluída", "Cadastrada", "Paralisada", "Inacabada", "Cancelada"];
@@ -59,10 +59,7 @@
     });
   }
 
-  function brl(value) {
-    if (value === null || value === undefined) return "não informado";
-    return Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  }
+  var brl = window.BWG_FORMAT.brl;
 
   function valorPrevistoAvisoHtml(value) {
     if (value === null || value === undefined || value === 0) {
@@ -114,13 +111,13 @@
     var fields = [
       ["Município/UF", [obra.nome_uf, obra.uf].filter(Boolean).join(" — ") || "não informado"],
       ["Endereço", obra.endereco || "não informado"],
-      ["Natureza", [obra.natureza_intervencao, obra.especie_intervencao].filter(Boolean).join(" / ") || "não informado"],
+      ["Tipo de obra", [obra.natureza_intervencao, obra.especie_intervencao].filter(Boolean).join(" / ") || "não informado"],
       ["Início previsto", obra.dt_inicial_prevista || "não informado"],
       ["Fim previsto", obra.dt_final_prevista || "não informado"],
       ["Valor previsto", valorPrevistoAvisoHtml(obra.valor_previsto), true],
-      ["Valor executado", brl(obra.valor_executado)],
+      ["Valor já gasto", brl(obra.valor_executado)],
       [
-        "Execução física",
+        "Progresso da obra",
         obra.percentual_execucao_fisica === null || obra.percentual_execucao_fisica === undefined
           ? "não informado"
           : Number(obra.percentual_execucao_fisica).toLocaleString("pt-BR") + "%",

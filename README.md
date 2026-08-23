@@ -6,7 +6,7 @@ Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronz
 
 ## Índice
 
-- [Escopo geográfico: Nordeste](#escopo-geográfico-nordeste)
+- [Escopo: Nordeste e período 2023–2026](#escopo-nordeste-e-período-20232026)
 - [Front-end de apresentação](#front-end-de-apresentação)
 - [Arquitetura](#arquitetura)
 - [Contrato de dados da API](#contrato-de-dados-da-api)
@@ -18,9 +18,11 @@ Ingestão em **Python** (ELT) → **PostgreSQL** em Arquitetura Medalhão (Bronz
 - [Qualidade de dados e decisões de engenharia](#qualidade-de-dados-e-decisões-de-engenharia)
 - [Status do projeto](#status-do-projeto)
 
-## Escopo geográfico: Nordeste
+## Escopo: Nordeste e período 2023–2026
 
 A partir da Etapa 03, o sistema opera só com obras das 9 UFs do Nordeste (`AL, BA, CE, MA, PB, PE, PI, RN, SE`) — decisão deliberada para a experiência de apresentação não depender de uma máquina robusta. O filtro entra a partir da **Silver** (`silver.is_nordeste(uf)`, em `sql/silver/001_create_schema.sql`); a ingestão Python e a Bronze continuam trazendo o Brasil inteiro, sem alteração.
+
+Pelo mesmo racional, o escopo temporal também é restrito a projetos com **data de início prevista (`dt_inicial_prevista`) entre 01/01/2023 e 31/12/2026** (`silver.is_periodo_valido(dt_inicial_prevista)`, mesmo arquivo). Dois motivos: (i) a necessidade real de análise deste projeto não remonta a mais que os últimos anos — não há valor analítico em obras iniciadas há décadas; (ii) a própria API do Obrasgov é sensivelmente mais consistente para projetos a partir de 2023, com menos lacunas de preenchimento nos campos usados pelo pipeline. Assim como no filtro geográfico, a Bronze continua trazendo o histórico completo sem alteração — o corte é só na Silver.
 
 | | Brasil (antes) | Nordeste (agora) | Redução |
 |---|---|---|---|
@@ -29,22 +31,22 @@ A partir da Etapa 03, o sistema opera só com obras das 9 UFs do Nordeste (`AL, 
 | Pins no mapa (após filtro geográfico da Etapa 04) | 193.966 | 77.146 | -60,2% |
 | Seed pré-ingerido | ~80 MB | ~30 MB | -61% |
 
-Como não há FK entre as tabelas Silver (cada uma lê direto do bronze correspondente), o filtro é replicado nos 4 pontos de entrada (`projeto_investimento`, `execucao_fisica`, `empenho`, `contrato`) — ver `sql/silver/002_transform_load.sql`. A partir daí, staging/marts do dbt herdam o filtro automaticamente, sem precisar de mudança model a model.
+Como não há FK entre as tabelas Silver (cada uma lê direto do bronze correspondente), os dois filtros (geográfico e de período) são replicados juntos nos 4 pontos de entrada (`projeto_investimento`, `execucao_fisica`, `empenho`, `contrato`) — ver `sql/silver/002_transform_load.sql`. A partir daí, staging/marts do dbt herdam ambos os filtros automaticamente, sem precisar de mudança model a model.
 
 ## Front-end de apresentação
 
-Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveita a camada de BI já construída em vez de duplicar lógica de gráfico — ela só embute o que o Metabase já provisiona e lê a camada Gold direto via PostgREST. Identidade visual inspirada no [GovHub](https://gov-hub.io/govhub/dashboards/): fonte **Inter**, header roxo (`#7A34F3`) com aba ativa laranja (`#F19F42`), cards com borda fina/radius 8px/sombra sutil.
+Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveita a camada de BI já construída em vez de duplicar lógica de gráfico — ela só embute o que o Metabase já provisiona e lê a camada Gold direto via PostgREST. Ele existe como demonstração de uma **segunda forma de consumir os mesmos dados**: sem depender de uma ferramenta de BI, direto da camada Gold via API, complementando o Metabase em vez de substituí-lo. Identidade visual inspirada no [GovHub](https://gov-hub.io/govhub/dashboards/): fonte **Inter**, header roxo (`#7A34F3`) com aba ativa laranja (`#F19F42`), cards com borda fina/radius 8px/sombra sutil.
 
-**Mapa de obras** (`web/index.html`) — Leaflet + clusterização, um pin por obra do Nordeste (~45 mil), colorido por situação (com glifo próprio em cada cor, já que 6 categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
+**Mapa de obras** (`web/mapa.html`) — Leaflet + clusterização, um pin por obra do Nordeste (~45 mil), colorido por situação (vermelho para status ruins/críticos — Paralisada, Inacabada, Cancelada —, verde para Concluída, com glifo próprio em cada cor, já que várias categorias num mapa não passam no teste de distinção por cor para daltonismo — a cor nunca é o único canal). Clique num pin abre um modal com endereço, datas, execução física e financeira.
 
-**Painel de Planejamento e Monitoramento** (`web/monitoramento.html`) — estruturado como o GovHub, com cada seção abrindo com a **pergunta que o(s) gráfico(s) respondem** (igual ao "Qual o Orçamento do IPEA?" do GovHub), antes do(s) card(s):
+**Painel de Planejamento e Monitoramento** (`web/index.html`, página inicial) — estruturado como o GovHub, com cada seção abrindo com a **pergunta que o(s) gráfico(s) respondem** (igual ao "Qual o Orçamento do IPEA?" do GovHub), antes do(s) card(s):
 
-- *"Quanto o Nordeste está investindo em obras públicas?"* — KPIs de visão geral (nativos, direto do PostgREST — sem iframe): obras no Nordeste, investimento previsto/executado, execução física média, obras paralisadas.
-- *"Em que tipo de obra esse investimento está concentrado?"* — donut de distribuição por eixo.
-- *"Existe dinheiro gasto sem a obra correspondente andando?"* — scatter de risco de gestão.
-- *"Quais motivos mais paralisam obras — e quanto isso custa?"* — Pareto de paralisações + capital congelado.
+- *"Quanto o Nordeste está investindo em obras públicas?"* — KPIs de visão geral (nativos, direto do PostgREST — sem iframe): obras no Nordeste, investimento previsto/executado, execução física média, obras paralisadas. Valores monetários abreviados para milhões (ex. "R$424M").
+- *"Em que tipo de obra esse investimento está concentrado?"* — donut de distribuição por eixo, com percentuais sempre visíveis (sem depender de hover).
+- *"Existe dinheiro gasto sem a obra correspondente andando?"* — barras com o Top 15 de obras com maior descompasso entre execução financeira e física.
+- *"Quais motivos mais paralisam obras — e quanto isso custa?"* — funil com o Top 10 motivos de paralisação + capital congelado.
 - *"Como a execução financeira evolui mês a mês?"* — linha planejado x executado.
-- *"Como o investimento se distribui entre os estados do Nordeste?"* — mapa coroplético por UF.
+- *"Como o investimento se distribui entre os estados do Nordeste?"* — mapa por UF + ranking em barras ao lado, servindo como legenda explícita (sem depender de hover no mapa).
 - *"Quais obras estão mais atrasadas em relação ao prazo previsto?"* — tabela de **Vigência e Progresso** com barra de progresso real, componente próprio em HTML/JS lendo `mart_obras_vigencia` via PostgREST (Metabase não tem um gráfico nativo pra isso).
 
 **Botão "Atualizar dados"** — dispara a DAG `obrasgov_pipeline` direto do browser via API REST do Airflow (CORS + usuário dedicado `web_trigger`, role `Op`) e acompanha o status por polling. O mapa e o painel continuam mostrando os dados já carregados enquanto a ingestão roda em segundo plano — sem travar a demonstração.
@@ -53,8 +55,8 @@ Uma página própria (HTML/CSS/JS puro, sem framework nem build step) reaproveit
 
 | Serviço | URL |
 |---|---|
-| Mapa de obras | `http://localhost:8081` |
-| Painel de monitoramento | `http://localhost:8081/monitoramento.html` |
+| Painel de monitoramento (home) | `http://localhost:8081` |
+| Mapa de obras | `http://localhost:8081/mapa.html` |
 | API do mapa (PostgREST) | `http://localhost:3001` |
 
 ## Arquitetura
@@ -191,7 +193,7 @@ Sobre essas seis tabelas, oito **marts de apresentação** alimentam diretamente
 
 ## Dashboards de storytelling analítico
 
-Provisionados via API (`metabase/provision_dashboards.py`, idempotente — `make metabase-provision`), com dados reais de produção (escopo Nordeste):
+A escolha do Metabase é deliberadamente uma demonstração de como os mesmos dados da camada Gold podem ser explorados com uma ferramenta de BI popular de mercado — não a única via de consumo do projeto (ver front-end próprio acima). Provisionados via API (`metabase/provision_dashboards.py`, idempotente — `make metabase-provision`), com dados reais de produção (escopo Nordeste):
 
 1. **Visão geral** — KPIs de obras/investimento/execução (renderizados nativamente no front-end, não em iframe) e donut de distribuição por eixo de investimento (Social 46%, Econômico 38%, Administrativo 8%, Não informado 7%, Militar <1%).
 2. **Execução financeira mensal** — linha planejado x executado por mês, nos lançamentos com data conhecida.
@@ -228,8 +230,8 @@ Isso é o suficiente: `make up` (= `docker compose up -d --build`) já traz o Da
 
 | Serviço | URL | Credenciais |
 |---|---|---|
-| **Mapa de obras** | `http://localhost:8081` | — |
-| **Painel de monitoramento** | `http://localhost:8081/monitoramento.html` | — |
+| **Painel de monitoramento** (home) | `http://localhost:8081` | — |
+| **Mapa de obras** | `http://localhost:8081/mapa.html` | — |
 | Airflow | `http://localhost:8080` | `AIRFLOW_ADMIN_*` no `.env` |
 | Metabase | `http://localhost:3000` | `METABASE_ADMIN_*` no `.env` |
 | PostgREST (API do mapa) | `http://localhost:3001` | somente leitura, sem auth |
@@ -286,6 +288,8 @@ Alguns achados reais ao validar o pipeline contra a API em produção (não hipo
 - **Pins fora do Brasil no mapa (Europa/África)**: confirmado lendo o WKT bruto (`POINT(2.1160126 41.3991925)` = Barcelona) que a própria API do Obrasgov.br manda essas coordenadas erradas — não é bug de parse do pipeline. Corrigido com um bounding-box de plausibilidade geográfica por UF em `mart_mapa_obras.sql` (ver achado acima), aplicado *antes* do `distinct on` que escolhe o pin representativo de cada projeto em `mart_mapa_obras_resumo` (sem isso, um projeto com pins majoritariamente errados podia ter o único pin válido descartado pelo dedup arbitrário).
 - **`valor_executado = 0` em obras com avanço físico real — gap de cobertura na origem, não bug de join**: investigado com dados reais (18.836 obras "Concluída" ou com ≥50% de execução física). **71% (13.421) não têm nenhuma linha em `/empenho` ou `/contrato` — confirmado já na Silver** (`silver.empenho`/`silver.contrato` cobrem só 16.892 e 1.197 dos 45.678 projetos, respectivamente): a API do Obrasgov não devolve nenhum lançamento financeiro para a maioria dos projetos, mesmo com execução física avançada. Não é um bug de `JOIN` do pipeline — não há dado a juntar. Outros **25% (4.782)** têm empenho/contrato registrado mas com todos os campos de valor executado (`pago`, `liquidado`, `valor_acumulado_contrato`, `valor_utilizado_pi_contrato`, `valor_incluido_contrato`) nulos/zerados na origem — plausivelmente um estado real do ciclo orçamentário (verba empenhada mas ainda não liquidada/paga). Só **3% (633)** de fato tinham valor executado maior que zero. Ação tomada: centralizado um fallback em cascata em `fct_execucao_financeira.valor_executado_bruto` (empenho: `pago` → `liquidado`; contrato: `valor_acumulado_contrato` → `valor_utilizado_pi_contrato` → `valor_incluido_contrato`) para não repetir a lógica em 3 marts e capturar os poucos casos onde só um campo alternativo está preenchido — na prática moveu 0 registros porque os campos de fallback estão altamente correlacionados com os primários (quando um é nulo, o outro também costuma ser). O KPI honesto aqui não é "consertar o zero", e sim expor o gap: um teste dbt (`assert_valor_executado_nao_zerado_em_obras_avancadas`, severidade *warn*) sinaliza continuamente essas obras para acompanhamento, em vez de mascará-las com `COALESCE(...,0)` silencioso.
 - **Achado de performance — view recalculando regex a cada predicado**: `stg_projeto_pin` era uma *view* que fazia o parse do WKT via `regexp_match()`; como o Postgres não faz eliminação de subexpressão entre predicados quando a view é *inlined*, cada referência a `latitude`/`longitude` no `WHERE` de `mart_mapa_obras` recalculava o regex do zero. Ao adicionar mais 4 predicados de bounding-box (achado anterior), o rebuild que levava ~70s passou a levar 10-17+ minutos. Corrigido materializando `stg_projeto_pin` como **tabela física** em vez de view — o parse roda uma única vez. Resultado: rebuild de `mart_mapa_obras`+`mart_mapa_obras_resumo` caiu de 17+ minutos para **2,4 segundos**.
+- **Filtro de período usava a data errada**: `silver.is_periodo_valido` (2023–2026) existia desde as primeiras etapas mas era aplicado sobre `dt_cadastro` — a data em que o registro entrou no sistema, não a data de início real da obra. Como o interesse analítico do projeto é a janela de execução das obras (não o momento burocrático de cadastro), o filtro foi corrigido para usar `dt_inicial_prevista` nos 4 pontos de entrada da Silver — mesma função, campo diferente.
+- **Credencial do Airflow exposta conscientemente no JS do cliente**: o botão "Atualizar dados" chama a API REST do Airflow direto do browser, o que exige que `web/js/app-config.js`/`config.js` carreguem usuário e senha do usuário `web_trigger` (role `Op`, sem acesso de Admin) no cliente. É uma decisão consciente para a demo — essa credencial é restrita a disparar uma única DAG, nunca o usuário Admin — e não uma falha esquecida. Em produção real, essa chamada iria por um proxy backend que guarda a credencial no servidor, nunca no browser.
 
 ## Status do projeto
 

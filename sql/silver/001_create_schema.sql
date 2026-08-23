@@ -25,6 +25,11 @@ RETURNS BOOLEAN AS $$
     SELECT UPPER(uf) IN ('AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE');
 $$ LANGUAGE sql IMMUTABLE;
 
+CREATE OR REPLACE FUNCTION silver.is_periodo_valido(dt_cadastro TEXT)
+RETURNS BOOLEAN AS $$
+    SELECT NULLIF(dt_cadastro, '')::DATE BETWEEN '2023-01-01' AND '2026-12-31';
+$$ LANGUAGE sql IMMUTABLE;
+
 
 CREATE TABLE IF NOT EXISTS silver.projeto_investimento (
     id_projeto_investimento VARCHAR(30) PRIMARY KEY,

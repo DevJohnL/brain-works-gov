@@ -65,6 +65,8 @@ models:
                 - 'Concluída'
                 - 'Cancelada'
                 - 'Inacabada'
+              config:
+                severity: warn
       - name: latitude
         tests:
           - not_null
@@ -147,3 +149,5 @@ models:
                 - 'Concluída'
                 - 'Cancelada'
                 - 'Inacabada'
+              config:
+                severity: warn

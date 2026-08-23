@@ -21,21 +21,26 @@ DB_USER = os.environ.get("POSTGRES_USER", "obrasgov")
 DB_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "obrasgov")
 DB_DISPLAY_NAME = "Obrasgov DW"
 
-BRAZIL_GEOJSON_URL = (
-    "https://raw.githubusercontent.com/codeforamerica/click_that_hood/"
-    "master/public/data/brazil-states.geojson"
-)
+AIRFLOW_API_USER = os.environ.get("AIRFLOW_API_USER", "web_trigger")
+AIRFLOW_API_PASSWORD = os.environ.get("AIRFLOW_API_PASSWORD", "BrainWorksGovWeb#2026")
+
+# Servido localmente pelo container do Metabase (volume montado em docker-compose.yml),
+# em vez de buscado do GitHub em runtime — evita que o provisionamento (e, por
+# depends_on, o front-end inteiro) quebre por falta de rede/GitHub bloqueado.
+BRAZIL_GEOJSON_URL = "file:///geojson/brazil-states.geojson"
 
 DASHBOARD_NAME = "Obrasgov.br - Storytelling Analitico"
 
 
-def currency_column_settings(*column_names):
+def currency_column_settings(*column_names, decimals=1, scale=0.000001, suffix=" M"):
     return {
         json.dumps(["name", name]): {
             "number_style": "currency",
             "currency": "BRL",
             "currency_style": "symbol",
-            "decimals": 0,
+            "decimals": decimals,
+            "scale": scale,
+            "suffix": suffix,
         }
         for name in column_names
     }
@@ -44,18 +49,21 @@ def currency_column_settings(*column_names):
 CARD_DEFS = [
     {
         "key": "risco",
-        "name": "Risco de Gestao: Execucao Financeira x Fisica",
+        "name": "Top 15 Obras com Maior Descompasso entre Execucao Financeira e Fisica",
         "sql": (
-            "select nome, situacao, uf, percentual_execucao_fisica, "
-            "percentual_execucao_financeira, valor_previsto "
-            "from gold.mart_risco_execucao where percentual_execucao_financeira is not null"
+            "select nome as \"Obra\", "
+            "abs(percentual_execucao_financeira - percentual_execucao_fisica) as \"Descompasso (p.p.)\" "
+            "from gold.mart_risco_execucao "
+            "where percentual_execucao_financeira is not null and percentual_execucao_fisica is not null "
+            "order by \"Descompasso (p.p.)\" desc limit 15"
         ),
-        "display": "scatter",
+        "display": "bar",
         "visualization_settings": {
-            "graph.dimensions": ["percentual_execucao_fisica"],
-            "graph.metrics": ["percentual_execucao_financeira"],
-            "graph.x_axis.title_text": "% Execucao Fisica",
-            "graph.y_axis.title_text": "% Execucao Financeira",
+            "graph.dimensions": ["Obra"],
+            "graph.metrics": ["Descompasso (p.p.)"],
+            "graph.x_axis.title_text": "Obra",
+            "graph.y_axis.title_text": "Descompasso entre % financeiro e % físico",
+            "graph.show_values": True,
         },
         "layout": {"row": 0, "col": 0, "size_x": 12, "size_y": 8},
     },
@@ -71,16 +79,15 @@ CARD_DEFS = [
     },
     {
         "key": "pareto",
-        "name": "Pareto de Motivos de Paralisacao",
+        "name": "Top 10 Motivos de Paralisacao",
         "sql": (
-            "select motivo_paralisacao, qtd_projetos, pct_projetos_cumulativo "
-            "from gold.mart_pareto_motivos_paralisacao order by qtd_projetos desc"
+            "select motivo_paralisacao as \"Motivo\", qtd_projetos as \"Quantidade de Obras\" "
+            "from gold.mart_pareto_motivos_paralisacao order by qtd_projetos desc limit 10"
         ),
-        "display": "combo",
+        "display": "funnel",
         "visualization_settings": {
-            "graph.dimensions": ["motivo_paralisacao"],
-            "graph.metrics": ["qtd_projetos", "pct_projetos_cumulativo"],
-            "series_settings": {"pct_projetos_cumulativo": {"display": "line"}},
+            "funnel.dimension": "Motivo",
+            "funnel.metric": "Quantidade de Obras",
         },
         "layout": {"row": 8, "col": 4, "size_x": 8, "size_y": 8},
     },
@@ -98,8 +105,25 @@ CARD_DEFS = [
             "map.region": "brazil_states",
             "map.metric_column": "valor_total_previsto",
             "map.dimension_column": "uf",
+            "column_settings": currency_column_settings("valor_total_previsto"),
         },
-        "layout": {"row": 16, "col": 0, "size_x": 12, "size_y": 9},
+        "layout": {"row": 16, "col": 0, "size_x": 8, "size_y": 9},
+    },
+    {
+        "key": "ranking_uf",
+        "name": "Ranking de Investimento Previsto por UF",
+        "sql": (
+            "select uf as \"UF\", sum(valor_total_previsto) as \"Investimento Previsto\" "
+            "from gold.mart_distribuicao_geografica group by uf order by 2 desc"
+        ),
+        "display": "row",
+        "visualization_settings": {
+            "graph.dimensions": ["UF"],
+            "graph.metrics": ["Investimento Previsto"],
+            "graph.show_values": True,
+            "column_settings": currency_column_settings("Investimento Previsto"),
+        },
+        "layout": {"row": 16, "col": 8, "size_x": 4, "size_y": 9},
     },
     {
         "key": "vg_qtd_obras",
@@ -157,6 +181,7 @@ CARD_DEFS = [
             "pie.dimension": "eixo",
             "pie.metric": "valor_previsto",
             "pie.show_legend": True,
+            "pie.percent_visibility": "always",
             "column_settings": currency_column_settings("valor_previsto"),
         },
         "layout": {"row": 29, "col": 0, "size_x": 6, "size_y": 8},
@@ -260,22 +285,28 @@ def ensure_database(session):
 
 
 def ensure_brazil_geojson(session):
-    _, current = _request("GET", "/api/setting/custom-geojson", session=session)
-    if "brazil_states" in (current or {}):
-        return
-    merged = dict(current or {})
-    merged["brazil_states"] = {
-        "name": "Brasil (UFs)",
-        "url": BRAZIL_GEOJSON_URL,
-        "region_key": "sigla",
-        "region_name": "name",
-        "builtin": False,
-    }
-    status, body = _request(
-        "PUT", "/api/setting", session=session, payload={"custom-geojson": merged}
-    )
-    if status != 204:
-        raise SystemExit(f"Falha ao registrar o mapa customizado do Brasil: {status} {body}")
+    # Falha aqui não deve derrubar o provisionamento inteiro (e, por
+    # depends_on, o front-end) — só o card de mapa fica sem o contorno
+    # customizado do Brasil; o resto do dashboard continua funcionando.
+    try:
+        _, current = _request("GET", "/api/setting/custom-geojson", session=session)
+        if "brazil_states" in (current or {}):
+            return
+        merged = dict(current or {})
+        merged["brazil_states"] = {
+            "name": "Brasil (UFs)",
+            "url": BRAZIL_GEOJSON_URL,
+            "region_key": "sigla",
+            "region_name": "name",
+            "builtin": False,
+        }
+        status, body = _request(
+            "PUT", "/api/setting", session=session, payload={"custom-geojson": merged}
+        )
+        if status != 204:
+            print(f"[aviso] Falha ao registrar o mapa customizado do Brasil: {status} {body}")
+    except Exception as exc:
+        print(f"[aviso] Falha ao registrar o mapa customizado do Brasil: {exc}")
 
 
 def ensure_cards(session, db_id):
@@ -381,6 +412,8 @@ def write_web_config(metabase_dashboard_url, metabase_card_urls):
     config = {
         "metabaseDashboardUrl": metabase_dashboard_url,
         "metabaseCardUrls": metabase_card_urls,
+        "airflowUser": AIRFLOW_API_USER,
+        "airflowPassword": AIRFLOW_API_PASSWORD,
     }
     with open(WEB_CONFIG_PATH, "w", encoding="utf-8") as f:
         f.write("window.BWG_CONFIG = " + json.dumps(config, ensure_ascii=False, indent=2) + ";\n")

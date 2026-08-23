@@ -18,8 +18,8 @@
       cards: [
         {
           key: "risco",
-          title: "Risco de Gestão: Execução Financeira x Física",
-          description: "Um ponto por projeto — dinheiro gasto sem obra andando é risco.",
+          title: "Obras com Dinheiro Gasto mas Pouco Avanço",
+          description: "As 15 obras onde o gasto financeiro mais destoa do progresso físico real.",
           span: 12,
         },
       ],
@@ -36,8 +36,8 @@
         },
         {
           key: "pareto",
-          title: "Pareto de Motivos de Paralisação",
-          description: "Quais motivos concentram a maior parte das obras paralisadas.",
+          title: "Principais Motivos de Paralisação",
+          description: "Os 10 motivos que mais explicam obras paradas.",
           span: 8,
         },
       ],
@@ -60,7 +60,13 @@
           key: "geo",
           title: "Distribuição Geográfica dos Investimentos",
           description: "Investimento previsto por UF (Nordeste).",
-          span: 12,
+          span: 8,
+        },
+        {
+          key: "ranking_uf",
+          title: "Ranking por Estado",
+          description: "Os estados com mais investimento previsto, do maior para o menor.",
+          span: 4,
         },
       ],
     },
@@ -78,7 +84,7 @@
   if (availableGroups.length === 0) {
     groupsEl.innerHTML =
       '<div class="panel-section"><div class="panel-card span-12"><div class="panel-empty">' +
-      "Dashboards do Metabase ainda não foram provisionados. Rode <code>make metabase-provision</code> e recarregue esta página." +
+      "Os gráficos ainda estão sendo preparados. Aguarde alguns instantes e recarregue esta página." +
       "</div></div></div>";
   } else {
     groupsEl.innerHTML = availableGroups
@@ -127,19 +133,13 @@
     { field: "qtd_obras", label: "Obras no Nordeste", format: "int" },
     { field: "valor_total_previsto", label: "Investimento Previsto", format: "brl" },
     { field: "valor_total_executado", label: "Investimento Executado", format: "brl" },
-    { field: "pct_execucao_media", label: "Execução Física Média", format: "pct" },
+    { field: "pct_execucao_media", label: "Progresso Médio das Obras", format: "pct" },
     { field: "qtd_paralisadas", label: "Obras Paralisadas", format: "int" },
   ];
 
   function formatValue(value, format) {
     if (value === null || value === undefined) return "—";
-    if (format === "brl") {
-      return Number(value).toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-        maximumFractionDigits: 0,
-      });
-    }
+    if (format === "brl") return window.BWG_FORMAT.brl(value);
     if (format === "pct") return Number(value).toLocaleString("pt-BR") + "%";
     return Number(value).toLocaleString("pt-BR");
   }
@@ -170,10 +170,7 @@
       });
   }
 
-  function brl(value) {
-    if (value === null || value === undefined) return "não informado";
-    return Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-  }
+  var brl = window.BWG_FORMAT.brl;
 
   // A API do Obrasgov.br não informa o valor previsto de algumas poucas obras
   // (confirmado na Etapa 04 — não é bug do pipeline). Em vez de "R$ 0", avisa.
@@ -228,10 +225,10 @@
         el.innerHTML =
           '<h2 class="section-question">Quais obras estão mais atrasadas em relação ao prazo previsto?</h2>' +
           '<div class="panel-card span-12">' +
-          "<header><h2>Vigência e Progresso</h2><p>Início → fim previsto e % de execução física, ordenado pelo maior atraso projetado.</p></header>" +
+          "<header><h2>Prazo e Progresso</h2><p>Início → fim previsto e % de progresso da obra, ordenado pelo maior atraso.</p></header>" +
           '<div class="vigencia-table-wrap">' +
           '<table class="vigencia-table">' +
-          "<thead><tr><th>Obra</th><th>Vigência prevista</th><th>Valor previsto</th><th>Execução física</th><th>Atraso projetado</th></tr></thead>" +
+          "<thead><tr><th>Obra</th><th>Prazo previsto</th><th>Valor previsto</th><th>Progresso da obra</th><th>Atraso</th></tr></thead>" +
           "<tbody>" +
           rowsHtml +
           "</tbody>" +

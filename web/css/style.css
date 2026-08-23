@@ -12,12 +12,14 @@
   --brand-ink: #ffffff;
   --accent: #f19f42;
   --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  --warning: #fab219;
 
+  /* Vermelho = situação ruim/crítica, verde = boa, neutras em azul/cinza — espelha STATUS_META em js/map.js */
   --status-cadastrada: #898781;
   --status-em-execucao: #2a78d6;
   --status-concluida: #0ca30c;
-  --status-paralisada: #fab219;
-  --status-inacabada: #ec835a;
+  --status-paralisada: #d03b3b;
+  --status-inacabada: #d03b3b;
   --status-cancelada: #d03b3b;
 }
 
@@ -511,7 +513,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--status-paralisada);
+  color: var(--warning);
   font-size: 12px;
   font-weight: 600;
   cursor: help;
