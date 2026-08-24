@@ -245,14 +245,14 @@ Para ver a ingestão real rodando, clique em **"Atualizar dados"** no site (ou d
 Comandos para rodar cada etapa do pipeline de dados isoladamente (fora do Airflow, útil em desenvolvimento):
 
 ```bash
-make ingest                 # ingestão Bronze (todos os endpoints; ~15-20 min pelo rate limit)
-make silver                 # Bronze -> Silver
-make dbt-deps                # instala os packages do dbt (dbt_utils)
-make dbt-run                 # Silver -> Gold
-make dbt-test                 # 52 testes de qualidade
-make dbt-snapshot            # captura o SCD2 de situação
-make metabase-provision      # reprovisiona dashboards fora do compose, se preciso
-make seed-dump                # regenera seed/obrasgov_silver_gold.dump a partir dos dados atuais
+make ingest              # docker compose run --rm airflow-scheduler python -m ingestion (Bronze; ~15-20 min pelo rate limit)
+make silver              # docker compose exec -T postgres psql ... < sql/silver/{001,002}_*.sql (Bronze -> Silver)
+make dbt-deps            # docker compose run --rm airflow-scheduler ... dbt deps (packages do dbt_utils)
+make dbt-run             # docker compose run --rm airflow-scheduler ... dbt run (Silver -> Gold)
+make dbt-test            # docker compose run --rm airflow-scheduler ... dbt test (52 testes de qualidade)
+make dbt-snapshot        # docker compose run --rm airflow-scheduler ... dbt snapshot (captura o SCD2 de situação)
+make metabase-provision  # python metabase/provision_dashboards.py — roda no host, fora do compose (reprovisiona dashboards, se preciso)
+make seed-dump           # docker compose exec -T postgres pg_dump ... + docker compose cp (regenera seed/obrasgov_silver_gold.dump)
 ```
 
 Outros targets úteis: `make psql` (shell no Data Warehouse), `make dbt-docs` (documentação navegável do dbt), `make logs`, `make down`, `make clean` (derruba containers **e** volumes).

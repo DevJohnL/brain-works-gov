@@ -195,8 +195,6 @@ services:
       MB_DB_USER: ${POSTGRES_USER:-obrasgov}
       MB_DB_PASS: ${POSTGRES_PASSWORD:-obrasgov}
       MB_DB_HOST: postgres
-    volumes:
-      - ./metabase/brazil-states.geojson:/geojson/brazil-states.geojson:ro
     ports:
       - "3000:3000"
     depends_on:

@@ -26,7 +26,10 @@ AIRFLOW_API_PASSWORD = os.environ.get("AIRFLOW_API_PASSWORD", "BrainWorksGovWeb#
 AIRFLOW_PUBLIC_URL = os.environ.get("AIRFLOW_PUBLIC_URL", "http://localhost:8080")
 POSTGREST_PUBLIC_URL = os.environ.get("POSTGREST_PUBLIC_URL", "http://localhost:3001")
 
-BRAZIL_GEOJSON_URL = "file:///geojson/brazil-states.geojson"
+BRAZIL_GEOJSON_URL = (
+    "https://raw.githubusercontent.com/codeforamerica/click_that_hood/"
+    "master/public/data/brazil-states.geojson"
+)
 
 DASHBOARD_NAME = "Obrasgov.br - Storytelling Analitico"
 
