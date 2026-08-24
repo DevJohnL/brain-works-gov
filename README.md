@@ -222,11 +222,15 @@ O Cosmos lê o grafo do dbt e expande cada model e cada teste em uma tarefa pró
 Pré-requisitos: Docker + Docker Compose.
 
 ```bash
+git clone https://github.com/DevJohnL/brain-works-gov.git
+
+cd brain-works-gov
+
 cp .env.example .env        # ajuste os valores se quiser (senhas, chaves, etc.)
-make up                     # sobe TUDO — Postgres já com dados, Airflow, Metabase, PostgREST, front-end
+docker compose up -d --build                     # sobe TUDO — Postgres já com dados, Airflow, Metabase, PostgREST, front-end
 ```
 
-Isso é o suficiente: `make up` (= `docker compose up -d --build`) já traz o Data Warehouse **pré-carregado** via `seed/obrasgov_silver_gold.dump` (serviço `db-seed`, idempotente — só restaura se as tabelas estiverem vazias), provisiona os dashboards do Metabase (`metabase-provision`) e libera o acesso somente-leitura do PostgREST (`postgrest-setup`). Não é preciso esperar a ingestão real (~40 min pelo rate limit da API pública) para ver o mapa e o painel funcionando.
+  `docker compose up -d --build` já traz o Data Warehouse **pré-carregado** via `seed/obrasgov_silver_gold.dump` (serviço `db-seed`, idempotente — só restaura se as tabelas estiverem vazias), provisiona os dashboards do Metabase (`metabase-provision`) e libera o acesso somente-leitura do PostgREST (`postgrest-setup`). Não é preciso esperar a ingestão real (~40 min pelo rate limit da API pública) para ver o mapa e o painel funcionando.
 
 | Serviço | URL | Credenciais |
 |---|---|---|
